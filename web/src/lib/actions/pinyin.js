@@ -112,7 +112,12 @@ function buildTableText(rows) {
 }
 
 /**
- * 分词格式：按**词**分组，拼音连写。`答复(dáfù)你好(nǐhǎo)`
+ * 分词格式：按**词**分组，拼音连写，**词之间一个空格**。`答复(dáfù) 你好(nǐhǎo)`
+ *
+ * ⚠️★ 2026-12-01：词之间原来**没有分隔**（`答复(dáfù)你好(nǐhǎo)`），整串是一个没有
+ *    断点的长 token —— 在手机上没法折行，只能横向滑动（实测一段 40 字的话宽 1405px，
+ *    视口 302px，要滑 4.6 屏，等于没法读）。加一个空格就有了天然的断行点，
+ *    复制出去也更好读（词与词之间有分隔，而不是糊成一串）。
  *
  * ⚠️ 用 **`Intl.Segmenter`**（浏览器原生，零依赖）而不是 pinyin-pro 的 `segment` ——
  * 后者是**逐字**切分（实测 `segment('答复你好世界')` 返回 6 个单字），拿不到词边界。
@@ -141,7 +146,10 @@ export function toWordGroups(text) {
         const py = pinyin(part.segment).replace(/\s+/g, '');
         // ⚠️ 不含汉字时 `pinyin` 会原样返回（`test` → `t e s t` → 去空格 → `test`），
         // 那就别加括号 —— `test(test)` 是纯噪音。
-        out += py === part.segment ? part.segment : `${part.segment}(${py})`;
+        // ⚠️ 词与词之间补一个空格（前面已有空白就不补，避免标点后出现双空格）。
+        //    这个空格是**给折行用的**：没有它，整串就是不可断的长 token。
+        const glue = out && !/[\s]$/.test(out) ? ' ' : '';
+        out += glue + (py === part.segment ? part.segment : `${part.segment}(${py})`);
     }
     return out;
 }

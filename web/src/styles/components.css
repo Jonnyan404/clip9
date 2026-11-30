@@ -574,50 +574,21 @@
    （滚动盒是里面的 `.sticky-note__reader-text`）。滚动条永远贴着滚动盒的右沿，
    占位加在外层等于白加 —— 所以这里按 Vue 的写法挂在滚动盒自己身上。
    数值来自 MarkdownToggle 的 `--md-toggle-*` 变量。 */
-.sticky-note__reader-text--md::before,
-.sticky-note__preview-text--md::before,
-.sticky-note__preview-scroll--md::before {
-    content: '';
-    float: right;
-    width: var(--md-toggle-gutter);
-    /* 22px 给不支持 lh 单位的浏览器兜底；下面一行才是准的（正好一个行高） */
-    height: 22px;
-    height: var(--md-toggle-height);
+/* ⚠️★ 2026-12-01：和 `.md-preview--md` 同一套改法 —— **空出图标那一行**，正文全宽。
+   原来是 `::before { float: right }`：只对行内文字有效，词块/表格照样钻到图标底下；
+   中间那版改成给整块加 `margin-right`，便签本来就窄，压完只剩一半宽。
+   便签卡片比标准模式更窄，所以这里更要紧。 */
+:is(.sticky-note__reader-text--md, .sticky-note__preview-text--md, .sticky-note__preview-scroll--md) {
+    padding-top: 32px;
 }
 
-/* 正文以 <pre> 开头时浮动占位会把它挤成窄列，改成给 pre 留右边距。 */
-.sticky-note__reader-text--block::before,
-.sticky-note__preview-text--block::before,
-.sticky-note__preview-scroll--block::before {
-    float: none;
-    width: 0;
-    height: 0;
-}
-
-.sticky-note__reader-text--block pre:first-child,
-.sticky-note__preview-text--block pre:first-child,
-.sticky-note__preview-scroll--block pre:first-child {
-    padding-right: var(--md-toggle-gutter);
-}
-
-/* ⚠️★ 同一类问题在便签里也存在（2026-12-01）：上面的浮动占位只让**行内文字**绕开
-   右上角那排图标；词块（flex 容器）和表格是块级盒，会无视浮动铺满整行、钻到图标下面。
-   便签的卡片本来就窄，这个重叠比标准模式更容易点不到。 */
-:is(.sticky-note__reader-text--md, .sticky-note__preview-text--md, .sticky-note__preview-scroll--md) > .segment-words,
-:is(.sticky-note__reader-text--md, .sticky-note__preview-text--md, .sticky-note__preview-scroll--md) table {
-    margin-right: var(--md-toggle-gutter);
-}
-
-/* 纯文本结果（注音 / 统计…）被 `renderFenced()` 包成 `<pre>`，默认不换行 → 横向顶出卡片。
-   只对**没有语言标记**的 pre 换行，真代码块保持原状（它靠容器横向滚动）。 */
+/* 纯文本结果（注音 / 统计…）：和 `.md-preview pre` 同一套（详见那里的注释）——
+   数据侧已经补了词间空格，这里只需在空格处折行，横向滚动只作兜底。 */
 :is(.sticky-note__reader-text, .sticky-note__preview-text, .sticky-note__preview-scroll) pre {
     white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-
-:is(.sticky-note__reader-text, .sticky-note__preview-text, .sticky-note__preview-scroll) pre:has(code[class*='language-']) {
-    white-space: pre;
-    overflow-wrap: normal;
+    overflow-wrap: break-word;
+    overflow-x: auto;
+    scrollbar-width: thin;
 }
 
 /* 滚动条跟着便签配色走：阅读器底色是固定的暖色，浏览器默认那条灰白滚动条压在上面很出戏。
@@ -970,24 +941,20 @@
 /* 有 md 图标时给图标让位（只让开一行，不是整段压窄）。 */
 .md-preview { position: relative; }
 
-.md-preview--md::before {
-    content: '';
-    float: right;
-    width: var(--md-toggle-gutter);
-    height: 22px;
-    height: var(--md-toggle-height);
+.md-preview--md {
+    /* ⚠️★ 2026-12-01（用户反馈二改）：不再用 `::before { float: right }` 让位。
+       浮动只把**行内文字**挤开，块级内容（词块 / 表格 / 代码块）照样铺满整行钻到按钮底下；
+       而上一版改用 `margin-right: 124px` 让整块让位，又把右侧整段压窄了 1/3 ——
+       按钮明明只占顶部一行（约 30px 高），让整段文字一直缩进是不划算的。
+
+       现在**空出按钮那一行**：正文从第二行开始，全宽排版。
+       ⚠️ 32px = 图标 20 + 上下 padding 4 + `top: 2` + 余量 6。按钮仍然 `position: absolute`
+       浮在这条留白里，视觉位置不变。 */
+    padding-top: 32px;
 }
 
-/* ⚠️ 正文以 `<pre>` 开头时不能用浮动占位（`<pre>` 是 BFC，不会绕着浮动块排版），
-   改成给 pre 自己留右边距。 */
-.md-preview--block::before {
-    float: none;
-    width: 0;
-    height: 0;
-}
-.md-preview--block pre:first-child {
-    padding-right: var(--md-toggle-gutter);
-}
+/* ⚠️ 2026-12-01：`--block` 这条特例没有意义了 —— 顶部已经统一空出一行，
+   不再依赖浮动，所以「pre 是 BFC、不绕浮动」这个坑自动消失。 */
 
 /* ── ⚠️★ 浮动占位管不到的块级内容（2026-12-01，移动端实测）──────────────
    `::before { float: right }` 只让**行内文本**绕开右上角那排按钮。下面这些是
@@ -996,10 +963,8 @@
 
    实测（390px 视口、长中文文本、跑「分词」）：17 个词块里 2 个被盖住
    （`maxWordRight 316` > `toggleLeft 222`）。 */
-.md-preview--md > .segment-words,
-.md-preview--md table {
-    margin-right: var(--md-toggle-gutter);
-}
+/* ⚠️ 2026-12-01：不需要再给块级内容留右边距了（原因见 `.md-preview--md` 的注释）。
+   留着会是双重让位：右边窄一截，而且只在有这些元素时才窄，看着像 bug。 */
 
 /* ── 纯文本结果不要横向溢出（同上，2026-12-01）──────────────────────────
    动作结果（注音 / 统计 / 反转…）会被 `renderFenced()` 包成 `<pre>`，
@@ -1009,13 +974,20 @@
    换行会把缩进和列对齐全拆了）。`renderFenced` 会把语言写成 `<code class="language-x">`，
    所以用 `:has()` 区分。 */
 .md-preview pre {
+    /* ⚠️★ 2026-12-01 最终版：**换行**（横向滑动只是兜底）。
+       前两版都走了极端：先 `pre-wrap + anywhere`（在「词(拼音)」的括号中间断开，
+       难看），再 `pre + 横向滚动`（一段 40 字的话宽 1405px、视口 302px，要滑 4.6 屏，
+       等于没法读）。
+       真正的解法在数据侧 —— `toWordGroups()` 现在**词与词之间补了空格**，于是这里
+       只要在空格处折行就行：每行都是完整的「词(拼音)」，不需要滑。
+       ⚠️ 用 `break-word` 而不是 `anywhere`：后者会让浏览器按「任意位置可断」计算
+       min-content 宽度，把容器压窄；`break-word` 只在整行放不下时才断。
+       ⚠️ 仍保留 `overflow-x: auto`：万一某个动作输出一个超长的无空白 token，
+       至少能横向滑，不会把卡片撑破。 */
     white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-
-.md-preview pre:has(code[class*='language-']) {
-    white-space: pre;
-    overflow-wrap: normal;
+    overflow-wrap: break-word;
+    overflow-x: auto;
+    scrollbar-width: thin;
 }
 
 /* ── 统一空态（components/ui/EmptyState.tsx）────────────────────────────
