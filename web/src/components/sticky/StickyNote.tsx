@@ -276,7 +276,14 @@ export function StickyNote({ meta }: { meta: ReceivedItem }) {
                             )}
                         </>
                     ) : (
-                        <div className="md-preview" onClick={onMdClick}>
+                        // ⚠️★ `--md-toggle-gutter` 必须在这里给：阅读器原来漏了这一句，
+                        //    于是 CSS 默认值（64px）一直生效 —— 而图标是 3 颗（实测占 122px），
+                        //    浮动占位和块级让位都短了一截，最右边那列词会被盖住（2026-12-01 实测 1 个）。
+                        <div
+                            className="md-preview"
+                            onClick={onMdClick}
+                            style={{ '--md-toggle-gutter': md.gutter } as React.CSSProperties}
+                        >
                             {md.available && <MarkdownToggle mode={md.mode} actions={md.actions} text={md.copyText} onModeChange={md.setMode} />}
                             <div
                                 className={`sticky-note__reader-text${isLink ? ' sticky-note__text--link' : ''}${md.available ? ' sticky-note__reader-text--md' : ''}${md.leadsWithBlock ? ' sticky-note__reader-text--block' : ''}${md.html ? ' sticky-note__reader-text--rendered' : ''}`}

@@ -600,6 +600,26 @@
     padding-right: var(--md-toggle-gutter);
 }
 
+/* ⚠️★ 同一类问题在便签里也存在（2026-12-01）：上面的浮动占位只让**行内文字**绕开
+   右上角那排图标；词块（flex 容器）和表格是块级盒，会无视浮动铺满整行、钻到图标下面。
+   便签的卡片本来就窄，这个重叠比标准模式更容易点不到。 */
+:is(.sticky-note__reader-text--md, .sticky-note__preview-text--md, .sticky-note__preview-scroll--md) > .segment-words,
+:is(.sticky-note__reader-text--md, .sticky-note__preview-text--md, .sticky-note__preview-scroll--md) table {
+    margin-right: var(--md-toggle-gutter);
+}
+
+/* 纯文本结果（注音 / 统计…）被 `renderFenced()` 包成 `<pre>`，默认不换行 → 横向顶出卡片。
+   只对**没有语言标记**的 pre 换行，真代码块保持原状（它靠容器横向滚动）。 */
+:is(.sticky-note__reader-text, .sticky-note__preview-text, .sticky-note__preview-scroll) pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+:is(.sticky-note__reader-text, .sticky-note__preview-text, .sticky-note__preview-scroll) pre:has(code[class*='language-']) {
+    white-space: pre;
+    overflow-wrap: normal;
+}
+
 /* 滚动条跟着便签配色走：阅读器底色是固定的暖色，浏览器默认那条灰白滚动条压在上面很出戏。
    ⚠️ 不要同时写标准的 scrollbar-color / scrollbar-width —— Chrome 一旦认了那两个，
    就会忽略下面的 ::-webkit-scrollbar，宽度不再可控。 */
@@ -967,6 +987,35 @@
 }
 .md-preview--block pre:first-child {
     padding-right: var(--md-toggle-gutter);
+}
+
+/* ── ⚠️★ 浮动占位管不到的块级内容（2026-12-01，移动端实测）──────────────
+   `::before { float: right }` 只让**行内文本**绕开右上角那排按钮。下面这些是
+   块级/flex 容器，会建立自己的格式上下文，**完全无视外部浮动** ——
+   于是它们铺满整行、右侧直接钻到按钮底下，那几个词点不到。
+
+   实测（390px 视口、长中文文本、跑「分词」）：17 个词块里 2 个被盖住
+   （`maxWordRight 316` > `toggleLeft 222`）。 */
+.md-preview--md > .segment-words,
+.md-preview--md table {
+    margin-right: var(--md-toggle-gutter);
+}
+
+/* ── 纯文本结果不要横向溢出（同上，2026-12-01）──────────────────────────
+   动作结果（注音 / 统计 / 反转…）会被 `renderFenced()` 包成 `<pre>`，
+   而 `pre` 默认 `white-space: pre` —— 一长串没有断点的文字只能横向顶出去。
+
+   ⚠️ 只对**没有语言标记**的 `pre` 换行：真代码块要保住对齐（那类靠容器横向滚动，
+   换行会把缩进和列对齐全拆了）。`renderFenced` 会把语言写成 `<code class="language-x">`，
+   所以用 `:has()` 区分。 */
+.md-preview pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.md-preview pre:has(code[class*='language-']) {
+    white-space: pre;
+    overflow-wrap: normal;
 }
 
 /* ── 统一空态（components/ui/EmptyState.tsx）────────────────────────────
