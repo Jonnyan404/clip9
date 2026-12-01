@@ -582,6 +582,14 @@
     padding-top: 32px;
 }
 
+/* 表格：和 `.md-preview table` 同一套（详见那里的注释 —— `display: block` 才吃 `max-width`） */
+:is(.sticky-note__reader-text, .sticky-note__preview-text, .sticky-note__preview-scroll) table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+
 /* 纯文本结果（注音 / 统计…）：和 `.md-preview pre` 同一套（详见那里的注释）——
    数据侧已经补了词间空格，这里只需在空格处折行，横向滚动只作兜底。 */
 :is(.sticky-note__reader-text, .sticky-note__preview-text, .sticky-note__preview-scroll) pre {
@@ -963,8 +971,23 @@
 
    实测（390px 视口、长中文文本、跑「分词」）：17 个词块里 2 个被盖住
    （`maxWordRight 316` > `toggleLeft 222`）。 */
-/* ⚠️ 2026-12-01：不需要再给块级内容留右边距了（原因见 `.md-preview--md` 的注释）。
-   留着会是双重让位：右边窄一截，而且只在有这些元素时才窄，看着像 bug。 */
+/* ── 表格（注音制表那种宽数据）：自己滚，别撑破卡片 ──────────────────
+   ⚠️★ 2026-12-01 实测：20 个字的制表宽 338px，容器 302px —— 右边那个字直接
+   被切掉，而且没有任何滚动入口。
+
+   `display: block` 是这里的关键：`table` 默认是 `display: table`，它**不会**被
+   `max-width` 约束成可滚动容器（宽度由内容决定）；改成 block 之后它才是一个
+   受 `max-width` 约束的普通块，`overflow-x: auto` 才有作用。
+   ⚠️ 内部的 `tbody/tr/td` 仍然按表格布局排（浏览器会给它们补一个匿名的 table box），
+   所以列对齐不受影响 —— 这是「宽表格横向滚动」的通行做法。
+   ⚠️ 别改成给 `.md-preview` 加 `overflow-x`：那样右上角那排按钮（`position: absolute`）
+   会跟着内容一起滚出视口。 */
+.md-preview table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
 
 /* ── 纯文本结果不要横向溢出（同上，2026-12-01）──────────────────────────
    动作结果（注音 / 统计 / 反转…）会被 `renderFenced()` 包成 `<pre>`，

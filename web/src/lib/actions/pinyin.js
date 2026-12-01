@@ -67,7 +67,11 @@ export function toTable(text) {
 
 // 单元格样式内联写 —— 这段 HTML 是 `v-html` 进预览区的，**不经过组件的 scoped CSS**
 // （scoped 样式靠 data 属性匹配，外部注入的 HTML 上没有那个属性）。
-const TABLE_CELL_STYLE = 'padding:0 10px 0 0;white-space:nowrap;text-align:left';
+//
+// ⚠️ 右内边距从 10px 收到 6px（2026-12-01）：制表是**每个字一列**，一句 20 字就是 20 列，
+// 光是列间距就要 200px。收到 6px 能让十来个字的句子在手机上不必横向滑动就放得下，
+// 更长的仍然靠容器的 `overflow-x`（见 `.md-preview table` 的注释）。
+const TABLE_CELL_STYLE = 'padding:0 6px 0 0;white-space:nowrap;text-align:left';
 
 // ⚠️ 必须转义：结果是 v-html 的。DOMPurify 还会再清洗一遍，但转义是更根本的那道防线
 // —— 内容是别人发过来的（剪贴板就是个「别人能往你这里塞字符串」的通道）。
