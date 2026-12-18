@@ -105,7 +105,7 @@ pub use state::AppState;
 /// 谁把 `TEXT_LIMIT_MAX` 调到 2 MiB 以下，编译就会失败。
 const TEXT_BODY_HARD_CAP: usize = clip9_core::config::TEXT_LIMIT_MAX as usize;
 
-/// 单次上传（`POST /upload`、`/upload/chunk*`）请求体的**绝对**上限。
+/// 分片上传（`/upload/chunk` 初始化与 `/upload/chunk/{uuid}` 追加）单次请求体的**绝对**上限。
 ///
 /// ⚠️ 同样与 `file.limit`（缺省 **256 MiB**）无关：那个是**一个文件**的上限，
 /// 而这一条是**一次请求**的上限。大文件走**分片**（`/upload/chunk/{uuid}`，
@@ -113,6 +113,11 @@ const TEXT_BODY_HARD_CAP: usize = clip9_core::config::TEXT_LIMIT_MAX as usize;
 ///
 /// ⚠️ 取 16 MiB 而**不是**跟着 `file.limit`：跟着它等于允许**一次请求把 256 MiB
 /// 读进内存**（handler 拿的是 `Bytes`）—— 那是现成的 OOM 面。
+///
+/// ⚠️★ 它**不再**限制 `POST /upload`（整份 multipart）：那条现在用 `Body` 流式解析、
+/// 边收边写盘，按每个 part 的 `file.limit` 设闸，不把整份请求放进内存。
+/// （Android / Apple 快捷指令的「发送文件」走整份上传，21 MB 文件曾被旧的
+/// 16 MiB 上限挡成框架层的 413。）
 const UPLOAD_BODY_HARD_CAP: usize = 16 * 1024 * 1024;
 
 /// 给框架上限留的余量：HTTP 头、multipart 边界与包装都算在 body 里，
@@ -207,9 +212,12 @@ pub fn router(state: Arc<AppState>) -> Router {
         // ⚠️ 分享页本体。**必须排在静态资源兜底之前**，否则它会拿到一份没注入卡片的
         // 空白外壳（而那正是「抓取程序只看到域名」的那个 bug）。
         .route("/s/{token}", get(share::landing).fallback(only_get))
-        // ⚠️★ 这条与下面三条上传路由都**必须显式设请求体上限** ——
+        // ⚠️★ `/text` 与分片追加都**必须显式设请求体上限** ——
         // 不设就走框架默认的 2 MiB，而它拒绝时返回的 body **不是契约形状**。
         // 判据与取值见 `TEXT_BODY_HARD_CAP` / `UPLOAD_BODY_HARD_CAP`。
+        // ⚠️ `POST /upload`（整份 multipart）是 `Body` 流式解析：不经过 `Bytes` 的
+        // 200 万字节默认值，也不受 `UPLOAD_BODY_HARD_CAP` 约束，按每个 part 的
+        // `file.limit` 在 handler 里设闸（见 `files::read_multipart_files`）。
         // ⚠️ 回归测试在 `tests/body_limit.rs`（那几条**只有走真 Router 才测得到**）。
         .route(
             "/text",
@@ -243,19 +251,11 @@ pub fn router(state: Arc<AppState>) -> Router {
         // 分叉，这里交给路由表分，更清楚。
         .route(
             "/upload",
-            post(files::upload)
-                .layer(DefaultBodyLimit::max(
-                    UPLOAD_BODY_HARD_CAP + BODY_LIMIT_SLACK,
-                ))
-                .fallback(only_post),
+            post(files::upload).fallback(only_post),
         )
         .route(
             "/upload/chunk",
-            post(files::upload)
-                .layer(DefaultBodyLimit::max(
-                    UPLOAD_BODY_HARD_CAP + BODY_LIMIT_SLACK,
-                ))
-                .fallback(only_post),
+            post(files::upload).fallback(only_post),
         )
         .route(
             "/upload/chunk/{uuid}",

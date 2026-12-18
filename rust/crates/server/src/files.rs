@@ -5,7 +5,7 @@
 //! # 四条路径
 //!
 //! ```text
-//! POST   /upload                   整份 multipart 上传（小文件走这条）
+//! POST   /upload                   整份 multipart 上传（流式写盘；快捷指令等旧客户端走这条）
 //! POST   /upload/chunk             分片上传的**初始化**：body 是文件名，回一个 uuid
 //! POST   /upload/chunk/<uuid>      追加一个分片
 //! POST   /upload/finish/<uuid>     收尾：登记消息 + 广播
@@ -102,12 +102,18 @@ pub(crate) fn file_room(state: &AppState, uuid: &str, query: &HashMap<String, St
 // ── POST /upload 与 /upload/chunk（初始化） ───────────────────────────
 
 /// `POST /upload` —— 整份 multipart 上传。
+///
+/// ⚠️★ 请求体**不整份读进内存**：用 `Body` 流式解析，每个文件 part 边收边写到磁盘。
+/// 因此这里**没有**单请求 16 MiB 的硬上限（那是旧的 `Bytes` 解析留下的）——
+/// Android / Apple 快捷指令的「发送文件」发的就是整份 multipart，超过 16 MiB 的
+/// 21 MB 照片会撞在框架的 `DefaultBodyLimit` 上，拿回一个非契约形状的 413。
+/// 这里真正的闸是**每个 part** 的 `file.limit`；分片端点仍然限在 16 MiB。
 pub async fn upload(
     State(state): State<Arc<AppState>>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Query(query): Query<HashMap<String, String>>,
-    body: Bytes,
+    body: Body,
 ) -> Response {
     let room = normalize_room_name(query.get("room").map(String::as_str).unwrap_or(""));
     if let Some(resp) = require_room_access(&state, &headers, &query, &room) {
@@ -116,7 +122,7 @@ pub async fn upload(
 
     // ⚠️ 这里**不再**拿整个请求体的 `Content-Length` 跟 `file.limit` 比。
     //    多文件（`file[]`）时，请求体是「几个文件 + 边界」，合法地大于单个文件上限；
-    //    真正的判据在解析之后、按**每个 part** 的大小做（下面）。
+    //    真正的判据在解析过程中、按**每个 part** 的大小做（下面）。
     let content_type = headers
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
@@ -134,6 +140,15 @@ pub async fn upload(
     // 判定条件就只剩 Content-Type 一半 —— 所以原来那个 `is_chunk_init_path`（恒 true）
     // 是**死代码**，删了。
     if content_type == "text/plain" {
+        // 文件名远小于这个上限；沿用分片端点的硬上限，别让 init 变成无界读。
+        let Ok(body) = axum::body::to_bytes(body, crate::UPLOAD_BODY_HARD_CAP).await else {
+            return write_error(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "file_too_large",
+                "File too large",
+                "请求体超出限制",
+            );
+        };
         return init_chunk_upload(&state, &room, &body).await;
     }
 
@@ -146,43 +161,28 @@ pub async fn upload(
         );
     };
 
-    let Some((files, multi)) = read_multipart_files(body, boundary).await else {
-        return write_error(
-            StatusCode::BAD_REQUEST,
-            "file_field_missing",
-            "Cannot read uploaded file",
-            "无法获取文件",
-        );
-    };
-
-    // ⚠️ 按**每个 part** 判大小，而不是整个请求体：多文件请求天然比单个文件大。
-    if state.config.file.limit > 0
-        && let Some(too_large) = files
-            .iter()
-            .find(|item| item.data.len() as i64 > state.config.file.limit)
-    {
-        return write_error(
-            StatusCode::PAYLOAD_TOO_LARGE,
-            "file_too_large",
-            "File too large",
-            &format!(
-                "文件大小超出限制 (最大 {} 字节，{} 为 {} 字节)",
-                state.config.file.limit,
-                too_large.name,
-                too_large.data.len()
-            ),
-        );
-    }
-
-    let expire = expire_at(&state, &room);
-    let mut stored: Vec<File> = Vec::with_capacity(files.len());
-    for item in files {
-        let uuid = uuid::Uuid::new_v4().to_string();
-        if let Err(e) = write_all(&state, &uuid, &item.data).await {
-            tracing::error!(error = %e, uuid, "写入文件失败");
-            for file in &stored {
-                let _ = remove_stored_file(&state, &file.uuid).await;
-            }
+    let (files, multi) = match read_multipart_files(&state, body, boundary).await {
+        Ok(result) => result,
+        Err(UploadReadError::Malformed) => {
+            return write_error(
+                StatusCode::BAD_REQUEST,
+                "file_field_missing",
+                "Cannot read uploaded file",
+                "无法获取文件",
+            );
+        }
+        Err(UploadReadError::TooLarge { name, limit, size }) => {
+            return write_error(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "file_too_large",
+                "File too large",
+                &format!(
+                    "文件大小超出限制 (最大 {limit} 字节，{name} 至少 {size} 字节)"
+                ),
+            );
+        }
+        Err(UploadReadError::Io(e)) => {
+            tracing::error!(error = %e, "写入文件失败");
             return write_error(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "file_save_failed",
@@ -190,21 +190,28 @@ pub async fn upload(
                 "无法保存文件",
             );
         }
-        stored.push(File {
+    };
+
+    let expire = expire_at(&state, &room);
+    let stored: Vec<File> = files
+        .into_iter()
+        .map(|item| File {
             name: item.name,
-            uuid,
-            size: item.data.len() as i64,
+            uuid: item.uuid,
+            size: item.size,
             upload_time: now_secs(),
             expire_time: expire,
             room: room.clone(),
-        });
-    }
+        })
+        .collect();
 
-    for file in &stored {
+    for (registered, file) in stored.iter().enumerate() {
         if let Err(e) = state.store.put_file(file) {
             tracing::error!(error = %e, uuid = %file.uuid, "登记文件失败");
+            for done in &stored[..registered] {
+                let _ = state.store.remove_file(&done.uuid);
+            }
             for item in &stored {
-                let _ = state.store.remove_file(&item.uuid);
                 let _ = remove_stored_file(&state, &item.uuid).await;
             }
             return write_error(
@@ -217,7 +224,7 @@ pub async fn upload(
     }
 
     if !multi {
-        let file = stored.pop().expect("read_multipart_files 保证至少一个文件");
+        let file = stored.into_iter().next().expect("read_multipart_files 保证至少一个文件");
         return match record_file_message(&state, &headers, peer, &query, file.clone()).await {
             Ok(recorded) => legacy_response(&recorded),
             Err(resp) => {
@@ -677,47 +684,117 @@ fn host_of(headers: &HeaderMap) -> String {
         .to_owned()
 }
 
-/// 一个 multipart 里的文件 part。
+/// 一个已经**流式写到磁盘**的 multipart 文件 part（还没登记到 store）。
 struct UploadedFile {
     name: String,
-    data: Bytes,
+    uuid: String,
+    size: i64,
 }
 
-/// 从 multipart body 里取出所有 `file` / `file[]` 字段（文件名 + 字节），保持 part 顺序。
+/// 流式解析 multipart 时可能出的三类错。
+enum UploadReadError {
+    /// multipart 本身坏了 / 没有 `file` 字段 → 400 `file_field_missing`（沿用旧行为）。
+    Malformed,
+    /// 某个 part 超过 `file.limit` → 413 `file_too_large`，必须指出是哪个文件。
+    TooLarge { name: String, limit: i64, size: i64 },
+    /// 本地写盘失败 → 500 `file_save_failed`。
+    Io(std::io::Error),
+}
+
+/// 从 multipart body **流式**取出所有 `file` / `file[]` 字段，边收边写入 `storage_dir/<uuid>`。
 ///
 /// 返回 `(files, multi)`：`multi` 为真表示调用方应回**批量响应** ——
 /// 只要出现了 `file[]`（哪怕只有一项）或有不止一个文件 part，就算批量。
 /// 单文件走 `file` 时保持原来的 `{url, id, type}` 形状，旧客户端一个字都不用改。
-async fn read_multipart_files(body: Bytes, boundary: String) -> Option<(Vec<UploadedFile>, bool)> {
-    let stream = futures_util::stream::once(async move { Ok::<Bytes, std::io::Error>(body) });
-    let mut multipart = multer::Multipart::new(stream, boundary);
-    let mut files = Vec::new();
+///
+/// ⚠️★ 为什么必须流式：这个请求来自整份上传的旧客户端（Android / Apple 快捷指令），
+/// 文件大小由 `file.limit`（默认 256 MiB）决定，不能因为「handler 拿 Bytes」就把整个
+/// 请求塞进内存，也不能沿用 16 MiB 的框架上限把它挡回去。每个 part 超过上限时**立刻**
+/// 停止读取，并且把之前已写下的临时字节清干净（不留孤儿）。
+async fn read_multipart_files(
+    state: &AppState,
+    body: Body,
+    boundary: String,
+) -> Result<(Vec<UploadedFile>, bool), UploadReadError> {
+    use tokio::io::AsyncWriteExt;
+
+    let mut multipart = multer::Multipart::new(body.into_data_stream(), boundary);
+    let mut files: Vec<UploadedFile> = Vec::new();
     let mut multi = false;
-    while let Some(field) = multipart.next_field().await.ok()? {
-        let Some(field_name) = field.name().map(str::to_owned) else {
-            continue;
-        };
-        if field_name != "file" && field_name != "file[]" {
-            continue;
+    let limit = state.config.file.limit;
+
+    let outcome: Result<(), UploadReadError> = async {
+        loop {
+            let field = match multipart.next_field().await {
+                Ok(Some(field)) => field,
+                Ok(None) => break,
+                Err(_) => return Err(UploadReadError::Malformed),
+            };
+            let Some(field_name) = field.name().map(str::to_owned) else {
+                continue;
+            };
+            if field_name != "file" && field_name != "file[]" {
+                continue;
+            }
+            if field_name == "file[]" {
+                multi = true;
+            }
+            let name = field.file_name().unwrap_or("file").to_owned();
+            let uuid = uuid::Uuid::new_v4().to_string();
+            let path = stored_path(state, &uuid);
+            let mut file = match tokio::fs::File::create(&path).await {
+                Ok(file) => file,
+                Err(e) => return Err(UploadReadError::Io(e)),
+            };
+            let mut field = field;
+            let mut size: i64 = 0;
+            loop {
+                let chunk = match field.chunk().await {
+                    Ok(Some(chunk)) => chunk,
+                    Ok(None) => break,
+                    Err(_) => {
+                        drop(file);
+                        let _ = tokio::fs::remove_file(&path).await;
+                        return Err(UploadReadError::Malformed);
+                    }
+                };
+                size += chunk.len() as i64;
+                if limit > 0 && size > limit {
+                    drop(file);
+                    let _ = tokio::fs::remove_file(&path).await;
+                    return Err(UploadReadError::TooLarge { name, limit, size });
+                }
+                if let Err(e) = file.write_all(&chunk).await {
+                    drop(file);
+                    let _ = tokio::fs::remove_file(&path).await;
+                    return Err(UploadReadError::Io(e));
+                }
+            }
+            if let Err(e) = file.flush().await {
+                drop(file);
+                let _ = tokio::fs::remove_file(&path).await;
+                return Err(UploadReadError::Io(e));
+            }
+            drop(file);
+            files.push(UploadedFile { name, uuid, size });
         }
-        if field_name == "file[]" {
-            multi = true;
+        Ok(())
+    }
+    .await;
+
+    if let Err(err) = outcome {
+        for file in &files {
+            let _ = tokio::fs::remove_file(stored_path(state, &file.uuid)).await;
         }
-        let filename = field.file_name().unwrap_or("file").to_owned();
-        let data = field.bytes().await.ok()?;
-        files.push(UploadedFile {
-            name: filename,
-            data,
-        });
+        return Err(err);
+    }
+    if files.is_empty() {
+        return Err(UploadReadError::Malformed);
     }
     if files.len() > 1 {
         multi = true;
     }
-    (!files.is_empty()).then_some((files, multi))
-}
-
-async fn write_all(state: &AppState, uuid: &str, data: &[u8]) -> std::io::Result<()> {
-    tokio::fs::write(stored_path(state, uuid), data).await
+    Ok((files, multi))
 }
 
 async fn append_all(state: &AppState, uuid: &str, data: &[u8]) -> std::io::Result<()> {

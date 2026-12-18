@@ -185,9 +185,10 @@ info:
 
     On top of those, there are **absolute per-request body ceilings** that are deliberately
     independent of `text.limit` / `file.limit`: `POST /text` accepts at most **8 MiB** and a
-    single upload request at most **16 MiB**. They exist so the HTTP framework never rejects
-    a body with its own (non-contract) error shape. Exceeding them is an HTTP-layer
-    rejection, not an API error. Send anything larger as a chunked file upload.
+    chunked-upload request (`POST /upload/chunk/{uuid}`) at most **16 MiB**. They exist so the
+    HTTP framework never rejects a body with its own (non-contract) error shape. The
+    single-shot multipart `POST /upload` is streamed to disk instead, so it has no fixed
+    request-body ceiling; each part is bounded by `file.limit`.
 
     `GET /content` additionally caps a page twice over: at most
     `min(server.history, 100)` entries, and at most **1 MiB** of payload — when a page
@@ -1389,10 +1390,11 @@ paths:
         and this becomes the chunked-upload initialiser, exactly like `POST /upload/chunk`.
         That is a deliberate, documented quirk shared with the Go implementation.
 
-        Each parsed file part is checked against `file.limit`; the whole request is still
-        bounded by the server's upload body cap (16 MiB for the Rust server). The limit is
-        **not** applied to the total `Content-Length`, because a multi-file request is
-        legitimately larger than one file.
+        Each parsed file part is checked against `file.limit`. The Rust server parses the
+        multipart body as a stream and writes each part to disk as it arrives, so a single
+        request is not capped at 16 MiB (shortcuts that upload one whole file rely on this).
+        The limit is **not** applied to the total `Content-Length`, because a multi-file
+        request is legitimately larger than one file.
 
         NOTE (code): for a single `file`, the success body is `{url, id, type}` — the same
         three fields as `/text`. For `file[]` (or multiple file parts), the body is

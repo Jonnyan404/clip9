@@ -148,3 +148,54 @@ async fn each_part_is_checked_against_the_per_file_limit() {
         "要指出是哪个文件超限：{value}"
     );
 }
+
+/// ⚠️★ 整份上传（Android / Apple 快捷指令的「发送文件」）不再被旧的 16 MiB 框架上限挡住：
+/// 请求体是流式解析的，按每个 part 的 `file.limit` 设闸。21 MiB 是用户反馈里的实际大小。
+#[tokio::test]
+async fn a_single_part_over_sixteen_mebibytes_is_streamed_not_rejected() {
+    let (app, dir) = app(256 * 1024 * 1024);
+    let boundary = "clip9-large-boundary";
+    let data = vec![0x5au8; 21 * 1024 * 1024];
+    let body = multipart(boundary, &[("file", "big21.bin", &data)]);
+    let (status, value) = upload(&app, body, boundary).await;
+
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "21 MiB 整份上传不该再被 16 MiB 的框架上限拒掉：{value}"
+    );
+    assert!(value["id"].is_string(), "单文件仍回旧形状：{value}");
+
+    let uploads = dir.path().join("uploads");
+    let mut sizes: Vec<u64> = std::fs::read_dir(&uploads)
+        .expect("读上传目录")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.metadata().expect("读文件元数据").len())
+        .collect();
+    sizes.sort_unstable();
+    assert_eq!(sizes, vec![data.len() as u64], "落盘字节必须和原文件一致");
+}
+
+/// 流式路径中途超限时，当前 part 的半截文件与前面已完成的 part 都要清掉，不留孤儿。
+#[tokio::test]
+async fn an_oversize_part_leaves_no_orphan_bytes_on_disk() {
+    let (app, dir) = app(4);
+    let boundary = "clip9-limit-cleanup-boundary";
+    let body = multipart(
+        boundary,
+        &[
+            ("file[]", "ok.txt", b"abc"),
+            ("file[]", "too-big.txt", b"hello world"),
+        ],
+    );
+    let (status, value) = upload(&app, body, boundary).await;
+
+    assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE, "响应：{value}");
+    assert_eq!(value["code"], "file_too_large");
+    let uploads = dir.path().join("uploads");
+    let leftovers: Vec<_> = std::fs::read_dir(&uploads)
+        .expect("读上传目录")
+        .filter_map(|entry| entry.ok())
+        .collect();
+    assert!(leftovers.is_empty(), "失败后不该留下半截文件：{leftovers:?}");
+}
