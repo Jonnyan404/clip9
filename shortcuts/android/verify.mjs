@@ -106,6 +106,18 @@ for (const name of Object.keys(EXPECTED_URLS)) {
   }
 }
 
+// 文件传输类（上传 / 下载）默认 10 秒超时不够：HTTP Shortcuts 的 `timeout` 单位是毫秒，
+// 只在值 != 10_000 时导出；不写就会用应用默认的 10 秒，大文件在手机上会报 `timeout Socket closed`。
+for (const name of ['发送文件', '展示文件']) {
+  const sc = allShortcuts.find(s => s.name === name);
+  if (!sc) continue; // 缺失已经由上面的 EXPECTED_URLS 检查报出
+  if (!(Number(sc.timeout) >= 60_000)) {
+    shapeFailures.push(
+      `[${name}] timeout 应为 >= 60_000 ms（实际 ${sc.timeout}）—— 默认 10 秒会让大文件传输报 timeout Socket closed`
+    );
+  }
+}
+
 if (shapeFailures.length) {
   console.error('!! 请求形状自检失败（导出与契约不一致）：');
   for (const f of shapeFailures) console.error('  ✗ ' + f);
