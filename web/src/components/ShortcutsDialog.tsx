@@ -230,7 +230,10 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
                             </Card>
 
                             <Alert severity="info" variant="outlined" sx={{ mt: 1.5 }}>
-                                <Typography variant="caption" sx={{ whiteSpace: 'pre-line' }}>{t('scAndroidSteps')}</Typography>
+                                <Typography variant="caption" sx={{ display: 'block', whiteSpace: 'pre-line' }}>{t('scAndroidSteps')}</Typography>
+                                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }}>
+                                    {t('scAndroidTimeoutHint')}
+                                </Typography>
                             </Alert>
                         </>
                     )}

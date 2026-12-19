@@ -178,6 +178,7 @@
   "scScanToImport": "用 iPhone 的「相机」扫码导入",
   "scAndroidAppHint": "还没装 App？先装 HTTP Shortcuts（导入包需要它）：",
   "scAndroidSteps": "方法①: 下载zip,在 HTTP Shortcuts App 里用「导入/导出-->从文件导入」选中它，再填上 url / room / auth 三个变量。\n方法②: 复制链接,在 HTTP Shortcuts App 里用「导入/导出-->从URL导入」粘贴它，再填上 url / room / auth 三个变量。",
+  "scAndroidTimeoutHint": "大文件传输如果超过 5 分钟会报 timeout：可在 HTTP Shortcuts 里点开对应捷径 → 编辑 → 高级设置 → 超时时间，调到 10 分钟或更长再试。",
   "scAndroidPackage": "Android 导入包（含 5 条捷径）",
   "scQrHint": "用手机扫这个码即可下载",
   "clipboardClearedRefresh": "剪贴板已清空，刷新当前页面生效",

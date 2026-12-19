@@ -116,6 +116,9 @@ for (const name of ['发送文件', '展示文件']) {
       `[${name}] timeout 应为 >= 60_000 ms（实际 ${sc.timeout}）—— 默认 10 秒会让大文件传输报 timeout Socket closed`
     );
   }
+  if (!/超时时间/.test(String(sc.codeOnFailure || ''))) {
+    shapeFailures.push(`[${name}] codeOnFailure 缺少超时提示 —— 5 分钟也不够时要告诉用户去「高级设置 → 超时时间」调大`);
+  }
 }
 
 if (shapeFailures.length) {
