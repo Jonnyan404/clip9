@@ -5,7 +5,8 @@ import {
     Box, Button, Chip, Dialog, DialogContent, DialogTitle, IconButton, Slider, Stack, TextField, Tooltip, Typography, useMediaQuery,
 } from '@mui/material';
 import axios from 'axios';
-import { FULLSCREEN_OPACITY_MAX, FULLSCREEN_OPACITY_MIN, useAppStore } from '@/stores/appStore';
+import { useColorScheme } from '@mui/material/styles';
+import { FULLSCREEN_OPACITY_MAX, FULLSCREEN_OPACITY_MIN, selectUseDark, useAppStore } from '@/stores/appStore';
 import { useWebSocketStore } from '@/stores/wsStore';
 import { toast } from '@/stores/toastStore';
 import { useDisplaySettings } from '@/hooks/useDisplaySettings';
@@ -42,6 +43,10 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
     const fullscreenSendClose = useAppStore((s) => s.fullscreenSendClose);
     const fullscreenOpacity = useAppStore((s) => s.fullscreenOpacity);
     const connected = useWebSocketStore((s) => s.websocket !== null);
+    // 当前实际明暗（`time` / `prefer` 切换时 useColorScheme 会跟着更新，图标才与界面一致）。
+    const { mode } = useColorScheme();
+    const isDark = mode === 'dark';
+    const themeToggleLabel = isDark ? t('switchToLight') : t('switchToDark');
 
     const [dragover, setDragover] = useState(false);
     const [progress, setProgress] = useState(false);
@@ -409,16 +414,19 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                         </Tooltip>
                     )}
                     {display.composerTheme && (
-                        <Tooltip title={t('toggleDarkMode')}>
+                        <Tooltip title={themeToggleLabel}>
                             <IconButton
                                 size="small"
-                                aria-label={t('toggleDarkMode')}
+                                aria-label={themeToggleLabel}
                                 onClick={() => {
+                                    // ⚠️ 看**当前实际明暗**（`time` / `prefer` 下 `dark` 本身不是 enable/disable）：
+                                    // 只看 `dark === 'enable'` 会在跟随系统/定时模式里点一下没变化、得再点一下。
                                     const state = useAppStore.getState();
-                                    useAppStore.setState({ dark: state.dark === 'enable' ? 'disable' : 'enable' });
+                                    useAppStore.setState({ dark: selectUseDark(state) ? 'disable' : 'enable' });
                                 }}
                             >
-                                <MdiIcon name="mdi-theme-light-dark" size={18} />
+                                {/* 主流语义：图标画「点下去会切到哪种模式」——浅色时是月亮，深色时是太阳。 */}
+                                <MdiIcon name={isDark ? 'mdi-white-balance-sunny' : 'mdi-weather-night'} size={18} />
                             </IconButton>
                         </Tooltip>
                     )}

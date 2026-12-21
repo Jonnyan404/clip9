@@ -71,7 +71,7 @@ export const DISPLAY_TOGGLES = [
     { key: 'composerSwap', group: 'composer', labelKey: 'showComposerSwap', icon: 'mdi-swap-vertical', modes: ONLY_DEFAULT },
     { key: 'composerPalette', group: 'composer', labelKey: 'traditionalColors', icon: 'mdi-palette-swatch', modes: ONLY_DEFAULT },
     { key: 'composerShortcuts', group: 'composer', labelKey: 'shortcuts', icon: 'mdi-flash', modes: ONLY_DEFAULT },
-    { key: 'composerTheme', group: 'composer', labelKey: 'toggleDarkMode', icon: 'mdi-theme-light-dark', modes: ONLY_DEFAULT },
+    { key: 'composerTheme', group: 'composer', labelKey: 'toggleDarkMode', icon: 'mdi-weather-night', modes: ONLY_DEFAULT },
     { key: 'composerReward', group: 'composer', labelKey: 'reward', icon: 'mdi-currency-cny', modes: ONLY_DEFAULT },
     // 两个「整块关掉」的开关：文本输入框 / 上传文件。
     // 关掉整块是给「只想收、不想发」或「只用其中一种」的人用的 ——

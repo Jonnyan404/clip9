@@ -66,6 +66,8 @@
   "rewardTitle": "给作者一点支持",
   "rewardHint": "喜欢就用，方便就行。\n如果这个免费工具帮到了你，一杯奶茶就是最大的鼓励 🍵",
   "toggleDarkMode": "切换深浅主题",
+  "switchToLight": "切换到浅色模式",
+  "switchToDark": "切换到深色模式",
   "addFiles": "点击选择或拖入文件（{keys}粘贴）",
   "addFilesShort": "点击选择或拖入文件",
   "textIsPrimaryTip": "将文本作为主要输入",

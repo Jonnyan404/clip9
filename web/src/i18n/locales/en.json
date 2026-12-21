@@ -66,6 +66,8 @@
   "rewardTitle": "Support the author",
   "rewardHint": "Enjoy it and hope it helps.\nIf this free tool made your day,a cup of coffee is the best encouragement 🍵",
   "toggleDarkMode": "Toggle dark mode",
+  "switchToLight": "Switch to light mode",
+  "switchToDark": "Switch to dark mode",
   "addFiles": "Click, drop, or paste files here ({keys})",
   "addFilesShort": "Click or drop files here",
   "textIsPrimaryTip": "Make text the primary input",

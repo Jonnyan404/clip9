@@ -66,6 +66,8 @@
   "rewardTitle": "作者への応援",
   "rewardHint": "気楽に使ってください。\nこの無料ツールが役に立ったら、一杯の緑茶が最大の励みです 🍵",
   "toggleDarkMode": "ダークモード切替",
+  "switchToLight": "ライトモードに切り替え",
+  "switchToDark": "ダークモードに切り替え",
   "addFiles": "クリック、ドロップまたは {keys} でペースト",
   "addFilesShort": "クリックまたはドロップ",
   "textIsPrimaryTip": "テキストを主入力に設定",
