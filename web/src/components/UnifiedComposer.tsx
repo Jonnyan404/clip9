@@ -1,5 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { flushSync } from 'react-dom';
 import {
     Box, Button, Chip, Dialog, DialogContent, DialogTitle, IconButton, Slider, Stack, TextField, Tooltip, Typography, useMediaQuery,
 } from '@mui/material';
@@ -8,7 +9,7 @@ import { FULLSCREEN_OPACITY_MAX, FULLSCREEN_OPACITY_MIN, useAppStore } from '@/s
 import { useWebSocketStore } from '@/stores/wsStore';
 import { toast } from '@/stores/toastStore';
 import { useDisplaySettings } from '@/hooks/useDisplaySettings';
-import { errorMessage, mergeSelectedFiles, prettyFileSize } from '@/lib/util';
+import { errorMessage, mergeSelectedFiles, pinComposerCaret, prettyFileSize } from '@/lib/util';
 import { postText } from '@/services/send';
 import { writeParams } from '@/services/http';
 import { SLASH_TEMPLATES, resolveSlashText, slashMenuShouldOpen, slashMenuShouldStay, slashPendingAt, stripTrailingSlash } from '@/lib/slash-template.js';
@@ -134,15 +135,16 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
         const head = stripTrailingSlash(text.slice(0, pos));
         const tail = text.slice(pos);
         const insert = await resolveSlashText(item, runActionById);
-        useAppStore.setState({ send: { ...useAppStore.getState().send, text: head + insert + tail } });
-        setSlashMenu(false);
+        // ⚠️★ 必须**同步提交**再设光标：手机端 React 的提交时机可能晚于 rAF，旧的
+        // rAF 写法会让光标先设到旧值上、随后被新值覆盖成末尾（桌面端碰巧顺序相反）。
+        flushSync(() => {
+            useAppStore.setState({ send: { ...useAppStore.getState().send, text: head + insert + tail } });
+            setSlashMenu(false);
+        });
         // ⚠️ 模板可以指定落点（`item.caret`）—— 代码模板的闭合符在末尾，
         // 光标停在那儿等于插完还得自己左移。没指定就是「插入内容之后」。
         const caret = head.length + (typeof item.caret === 'number' ? item.caret : insert.length);
-        requestAnimationFrame(() => {
-            el?.focus?.();
-            el?.setSelectionRange?.(caret, caret);
-        });
+        pinComposerCaret(el, caret);
     };
 
     const sendText = async () => {

@@ -230,6 +230,48 @@ export function copyTextToClipboard(textToCopy: string): Promise<void> {
 
 const CLIENT_ID_KEY = 'ccgDeviceId';
 
+/**
+ * 把输入框的光标钉在模板内部的目标位置（移动端尤其需要）。
+ *
+ * ⚠️★ 为什么不能只 `focus()` + `setSelectionRange()` 一次：
+ * - 手机上点 `/` 菜单胶囊时，触摸事件默认动作可能先让输入框失焦、软键盘收起；
+ * - 即便 `focus()` 调回来，部分手机浏览器会在软键盘弹出/重排之后把光标打回**末尾**，
+ *   用户接着打字就落到闭合符号后面，还得自己把光标挪回来（公式模板当时只是碰巧没被覆盖）。
+ *
+ * 这里同步做一次，下一帧与 120ms 后再兜底：只在**文本长度没变**（用户还没开始打字）
+ * 且光标不在目标位置时重钉，避免把用户主动移动的光标抢回去。
+ */
+const caretPinTokens = new WeakMap<HTMLTextAreaElement, number>();
+let caretPinSeq = 0;
+
+export function pinComposerCaret(el: HTMLTextAreaElement | null | undefined, caret: number) {
+    if (!el) return;
+    const seq = ++caretPinSeq;
+    caretPinTokens.set(el, seq);
+    const expectedLength = el.value.length;
+    const pin = (retry: boolean) => {
+        if (caretPinTokens.get(el) !== seq) return;
+        if (retry && el.value.length !== expectedLength) return;
+        if (document.activeElement !== el) {
+            try {
+                el.focus({ preventScroll: true });
+            } catch {
+                el.focus();
+            }
+        }
+        if (el.selectionStart !== caret || el.selectionEnd !== caret) {
+            try {
+                el.setSelectionRange(caret, caret);
+            } catch {
+                /* 节点已卸载时忽略 */
+            }
+        }
+    };
+    pin(false);
+    requestAnimationFrame(() => pin(true));
+    window.setTimeout(() => pin(true), 120);
+}
+
 export function getClientId(): string {
     try {
         let id = localStorage.getItem(CLIENT_ID_KEY);

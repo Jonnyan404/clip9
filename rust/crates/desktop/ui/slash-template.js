@@ -20,8 +20,10 @@
 // 菜单项文案复用分类条那两个键（`filterTaskList` / `filterTable`）：说的是同一个东西，
 // 没必要为「筛选」和「插入」各存一份同义文案（两份迟早会漂）。
 export const SLASH_TEMPLATES = [
-    { key: 'filterTaskList', icon: 'mdi-checkbox-marked-outline', text: '- [ ] \n- [ ] \n- [ ] ' },
-    { key: 'filterTable', icon: 'mdi-table', text: '| A | B |\n| --- | --- |\n|  |  |' },
+    // 任务清单/表格也指定落点：不写的话光标默认在插入文本末尾 —— 任务清单落在第三项后面，
+    // 表格落在最后一行 `|` 外面，接着打字会把表格结构顶出去。分别停在**第一项**与**第一个空单元格**里。
+    { key: 'filterTaskList', icon: 'mdi-checkbox-marked-outline', text: '- [ ] \n- [ ] \n- [ ] ', caret: 6 },
+    { key: 'filterTable', icon: 'mdi-table', text: '| A | B |\n| --- | --- |\n|  |  |', caret: 26 },
     // 代码。⚠️★ 这两个必须带 `caret`：三处插入逻辑（标准 / 便签 / 桌面）默认把光标放在
     // **插入文本的末尾**，而代码的闭合符号全在末尾 —— 光标会落在 `` ` `` 后面、
     // ``` 的闭合围栏之后，用户得先自己左移几格才能打字，模板反而多一道手续。

@@ -1,12 +1,13 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { flushSync } from 'react-dom';
 import { TextField } from '@mui/material';
 import axios from 'axios';
 import { useAppStore } from '@/stores/appStore';
 import { useWebSocketStore } from '@/stores/wsStore';
 import { toast } from '@/stores/toastStore';
 import { useDisplaySettings } from '@/hooks/useDisplaySettings';
-import { errorMessage, getClientId, mergeSelectedFiles, prettyFileSize } from '@/lib/util';
+import { errorMessage, getClientId, mergeSelectedFiles, pinComposerCaret, prettyFileSize } from '@/lib/util';
 import { postText } from '@/services/send';
 import { writeParams } from '@/services/http';
 import { SLASH_TEMPLATES, resolveSlashText, slashMenuShouldOpen, slashMenuShouldStay, slashPendingAt, stripTrailingSlash } from '@/lib/slash-template.js';
@@ -118,15 +119,15 @@ export const StickyComposer = forwardRef<StickyComposerHandle, { variant?: strin
         const head = stripTrailingSlash(text.slice(0, pos));
         const tail = text.slice(pos);
         const insert = await resolveSlashText(item, runActionById);
-        useAppStore.setState({ send: { ...useAppStore.getState().send, text: head + insert + tail } });
-        setSlashMenu(false);
+        // ⚠️★ 同 UnifiedComposer：手机端要先同步提交再设光标（见 `pinComposerCaret`）。
+        flushSync(() => {
+            useAppStore.setState({ send: { ...useAppStore.getState().send, text: head + insert + tail } });
+            setSlashMenu(false);
+        });
         // ⚠️ 模板可以指定落点（`item.caret`）—— 代码模板的闭合符在末尾，
         // 光标停在那儿等于插完还得自己左移。没指定就是「插入内容之后」。
         const caret = head.length + (typeof item.caret === 'number' ? item.caret : insert.length);
-        requestAnimationFrame(() => {
-            el?.focus?.();
-            el?.setSelectionRange?.(caret, caret);
-        });
+        pinComposerCaret(el, caret);
     };
 
     const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
