@@ -61,6 +61,11 @@ export const DISPLAY_TOGGLES = [
     // ⚠️ 例外：**所有模式都把发送区关掉**（纯预览模式）时会自动出现，
     // 不依赖这个开关 —— 那种状态下没有发送动作，搜索才是主操作。
     { key: 'timelineSearch', group: 'content', labelKey: 'showTimelineSearch', icon: 'mdi-magnify', modes: ONLY_DEFAULT },
+    // 全局底部「一言」细条（`AppShell` 的 `QuoteBar`，所有模式共用同一条）。
+    // ⚠️ 不写 `modes`：每个模式的个性化面板都要出现这个开关（各模式各存各的值，
+    // 跟 composerText / composerUpload 同一条规矩）。关掉后不显示、也不发请求。
+    // 刷新方式：标准模式敲木鱼；其它模式刷新网页（条上没有独立刷新按钮）。
+    { key: 'quoteBar', group: 'content', labelKey: 'showQuoteBar', icon: 'mdi-format-quote-open' },
 
     // ── 输入区（标准模式输入框下方那排小图标）────────────────────────
     // 文案复用已有的 traditionalColors / shortcuts / toggleDarkMode / muyu，
@@ -136,6 +141,8 @@ export const DEFAULT_DISPLAY = {
     timelineFilter: false,
     // 同上：默认关，但纯预览模式下会自动出现。
     timelineSearch: false,
+    // 默认开：跟其它图标开关同一条 —— 默认关等于升级后功能消失。
+    quoteBar: true,
     // 输入区与卡片上的图标：**默认全开**。
     // 默认关等于「升级后功能消失」，用户根本不知道是设置里多了个开关；
     // 默认开则相反 —— 想清静的人自己去设置里关，找不到也不会觉得坏了什么。

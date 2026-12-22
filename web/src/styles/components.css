@@ -982,29 +982,17 @@
 }
 
 .quote-bar__inner {
-    /* 三列等宽边列（木鱼 / 刷新）+ 中间内容列，中间句子在整条里**真正居中**，
-       不会被右侧刷新按钮把中心带偏。 */
-    display: grid;
-    grid-template-columns: 24px minmax(0, 1fr) 24px;
+    /* 条上只剩句子 + 出处（木鱼图标和刷新按钮已移除）：flex 居中即可，
+       左右 padding 对称，内容真正居中。 */
+    display: flex;
+    justify-content: center;
     align-items: center;
-    column-gap: 8px;
     box-sizing: border-box;
     max-width: var(--mode-max, 100%);
     min-width: 0;
     min-height: 28px;
     margin: 0 auto;
     padding: 4px var(--mode-gutter, 12px);
-}
-
-.quote-bar__icon {
-    flex: none;
-    color: #b45309;
-}
-
-.dark .quote-bar__icon,
-[data-theme='dark'] .quote-bar__icon,
-.v-theme--dark .quote-bar__icon {
-    color: #fbbf24;
 }
 
 .quote-bar__content {
@@ -1030,33 +1018,8 @@
     max-width: 100%;
 }
 
-.quote-bar__refresh-wrap {
-    display: inline-flex;
-    align-items: center;
-    justify-content: flex-end;
-}
-
-.quote-bar__refresh {
-    width: 24px;
-    height: 24px;
-    color: var(--mui-palette-text-secondary);
-}
-
-.quote-bar__refresh.is-loading {
-    pointer-events: none;
-    opacity: 0.7;
-}
-
-.quote-bar__refresh.is-loading .mdi {
-    animation: quote-bar-spin 0.8s linear infinite;
-}
-
-@keyframes quote-bar-spin {
-    to { transform: rotate(360deg); }
-}
 @media (max-width: 600px) {
     .quote-bar__inner {
-        column-gap: 6px;
         min-height: 26px;
         padding-top: 3px;
         padding-bottom: 3px;
@@ -1074,10 +1037,6 @@
     .muyu-fx__merit {
         animation: none;
         opacity: 0;
-    }
-
-    .quote-bar__refresh.is-loading .mdi {
-        animation: none;
     }
 }
 

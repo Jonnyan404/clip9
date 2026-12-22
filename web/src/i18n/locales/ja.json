@@ -68,7 +68,7 @@
   "muyu": "木魚を叩く",
   "muyuMerit": "功徳 +1",
   "quoteBarLabel": "一言",
-  "quoteRefresh": "別の一言",
+  "showQuoteBar": "下部の一言バー",
   "toggleDarkMode": "ダークモード切替",
   "switchToLight": "ライトモードに切り替え",
   "switchToDark": "ダークモードに切り替え",

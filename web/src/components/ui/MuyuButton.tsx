@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Box, IconButton, Tooltip } from '@mui/material';
+import { requestQuoteRefresh } from '@/lib/quoteBus';
 import { WoodenFishIcon } from './WoodenFishIcon';
 
 // ── 木鱼敲击反馈：Web Audio 合成的「笃」声 + 移动端短震动 ──────────────────
@@ -106,11 +107,12 @@ function vibrateMuyu(): void {
 }
 
 /**
- * 标准模式输入区页脚的「敲木鱼」按钮 —— 纯娱乐效果。
+ * 标准模式输入区页脚的「敲木鱼」按钮。
  *
  * 原来的金色闪动赞赏图标（`mdi-currency-cny`）已撤掉，赞赏入口只剩「设置 → 关于」。
- * 点击触发敲击动画 + 光圈 + 浮起的「功德 +1」+ 合成木鱼音效与移动端短震动。
- * 一言已挪到全局底部 `QuoteBar`（全模式常显）；这里**不发任何网络请求**。
+ * 点击触发敲击动画 + 光圈 + 浮起的「功德 +1」+ 合成木鱼音效与移动端短震动，
+ * 并通过 `requestQuoteRefresh()` 让全局底部 `QuoteBar` 换一句（条上已无刷新按钮；
+ * 其它模式靠刷新网页换句）。开关关着时 `QuoteBar` 会忽略这次刷新，不发请求。
  */
 export function MuyuButton() {
     const { t } = useTranslation();
@@ -120,6 +122,7 @@ export function MuyuButton() {
         setHits((count) => count + 1);
         playMuyuKnock(++muyuVariant);
         vibrateMuyu();
+        requestQuoteRefresh();
     };
 
     return (
