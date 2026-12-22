@@ -1,9 +1,10 @@
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { errorMessage } from '@/lib/util';
 import { useWebSocketStore } from '@/stores/wsStore';
 import { toast } from '@/stores/toastStore';
+import { MdiIcon } from '@/components/ui/MdiIcon';
 
 /**
  * 「清空剪贴板」确认弹窗 —— 对应 web-vue3/src/App.vue 里的 `clearAllDialog`。
@@ -42,7 +43,12 @@ export function ClearAllDialog({
 
     return (
         <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-            <DialogTitle>{t('clearClipboardConfirmTitle')}</DialogTitle>
+            <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <span style={{ flex: 1, minWidth: 0 }}>{t('clearClipboardConfirmTitle')}</span>
+                <IconButton size="small" onClick={onClose} aria-label={t('close')}>
+                    <MdiIcon name="mdi-close" size={18} />
+                </IconButton>
+            </DialogTitle>
             <DialogContent>
                 <Typography variant="body2">{t('clearClipboardConfirmText')}</Typography>
             </DialogContent>

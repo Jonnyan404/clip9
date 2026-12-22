@@ -1,4 +1,4 @@
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Stack, Typography } from '@mui/material';
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, IconButton, Stack, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { MdiIcon } from '@/components/ui/MdiIcon';
 
@@ -22,7 +22,10 @@ export function DonateDialog({
         <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
             <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 <MdiIcon name="mdi-heart-outline" color="#ff5252" />
-                {t('donatePrompt')}
+                <span style={{ flex: 1, minWidth: 0 }}>{t('donatePrompt')}</span>
+                <IconButton size="small" onClick={onClose} aria-label={t('close')}>
+                    <MdiIcon name="mdi-close" size={18} />
+                </IconButton>
             </DialogTitle>
             <Divider />
             <DialogContent sx={{ textAlign: 'center' }}>

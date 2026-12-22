@@ -121,7 +121,12 @@ export function ShareLinkButton({
             {button}
 
             <Dialog open={settingsOpen} onClose={() => setSettingsOpen(false)} maxWidth="xs" fullWidth>
-                <DialogTitle>{t('shareLinkSettings')}</DialogTitle>
+                <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <span style={{ flex: 1, minWidth: 0 }}>{t('shareLinkSettings')}</span>
+                    <IconButton size="small" onClick={() => setSettingsOpen(false)} aria-label={t('close')}>
+                        <MdiIcon name="mdi-close" size={18} />
+                    </IconButton>
+                </DialogTitle>
                 <DialogContent>
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{t('shareLinkSettingsHint')}</Typography>
                     <Stack direction="row" justifyContent="space-between" alignItems="center">
@@ -179,7 +184,13 @@ export function ShareLinkButton({
             </Dialog>
 
             <Dialog open={resultOpen} onClose={() => setResultOpen(false)} maxWidth="xs" fullWidth>
-                <DialogTitle sx={{ textAlign: 'center' }}>{t('shareLink')}</DialogTitle>
+                <DialogTitle sx={{ display: 'grid', gridTemplateColumns: '28px 1fr 28px', alignItems: 'center', gap: 1 }}>
+                    <span />
+                    <span style={{ textAlign: 'center' }}>{t('shareLink')}</span>
+                    <IconButton size="small" onClick={() => setResultOpen(false)} aria-label={t('close')} sx={{ justifySelf: 'end' }}>
+                        <MdiIcon name="mdi-close" size={18} />
+                    </IconButton>
+                </DialogTitle>
                 <DialogContent sx={{ textAlign: 'center' }}>
                     <QRCodeSVG value={qrUrl} size={200} level="H" />
                     <Typography variant="caption" sx={{ display: 'block', mt: 1, wordBreak: 'break-all' }}>

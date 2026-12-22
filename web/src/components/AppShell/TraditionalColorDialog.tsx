@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Tab, Tabs, Typography } from '@mui/material';
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Tab, Tabs, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useColorScheme } from '@mui/material/styles';
 import { traditionalColorGroups } from '@/data/traditionalColors.js';
@@ -99,11 +99,16 @@ export function TraditionalColorDialog({ open, onClose }: { open: boolean; onClo
 
     return (
         <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-            <DialogTitle>
-                {t('traditionalColors')}
-                <Typography variant="caption" component="div" color="text.secondary" sx={{ mt: 0.5 }}>
-                    {t('themeClassifyHint')}
-                </Typography>
+            <DialogTitle sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                    {t('traditionalColors')}
+                    <Typography variant="caption" component="div" color="text.secondary" sx={{ mt: 0.5 }}>
+                        {t('themeClassifyHint')}
+                    </Typography>
+                </Box>
+                <IconButton size="small" onClick={onClose} aria-label={t('close')} sx={{ mt: -0.25 }}>
+                    <MdiIcon name="mdi-close" size={18} />
+                </IconButton>
             </DialogTitle>
             <Tabs value={scope} onChange={(_event, value: Scope) => setScope(value)} variant="fullWidth" sx={{ borderBottom: 1, borderColor: 'divider' }}>
                 <Tab value="light" label={t('themeColorsLightTab')} />

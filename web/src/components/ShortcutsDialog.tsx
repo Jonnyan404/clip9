@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-    Alert, Button, Card, Dialog, DialogContent, DialogTitle, Divider, Stack, Tab, Tabs, Typography,
+    Alert, Button, Card, Dialog, DialogContent, DialogTitle, Divider, IconButton, Stack, Tab, Tabs, Typography,
 } from '@mui/material';
 import { QRCodeSVG } from 'qrcode.react';
 import { buildAppUrl, copyTextToClipboard } from '@/lib/util';
@@ -101,7 +101,10 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
             <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
                 <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <MdiIcon name="mdi-flash" />
-                    {t('shortcuts')}
+                    <span style={{ flex: 1, minWidth: 0 }}>{t('shortcuts')}</span>
+                    <IconButton size="small" onClick={onClose} aria-label={t('close')}>
+                        <MdiIcon name="mdi-close" size={18} />
+                    </IconButton>
                 </DialogTitle>
                 <Tabs value={tab} onChange={(_e, v) => setTab(v)} variant="fullWidth">
                     <Tab value="apple" label={t('shortcutsApple')} />
@@ -231,9 +234,6 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
 
                             <Alert severity="info" variant="outlined" sx={{ mt: 1.5 }}>
                                 <Typography variant="caption" sx={{ display: 'block', whiteSpace: 'pre-line' }}>{t('scAndroidSteps')}</Typography>
-                                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }}>
-                                    {t('scAndroidTimeoutHint')}
-                                </Typography>
                             </Alert>
                         </>
                     )}
@@ -242,7 +242,15 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
 
             {/* 二维码单独一个小对话框：手机扫码直接下载到设备，比在手机上敲地址省事。 */}
             <Dialog open={Boolean(qrUrl)} onClose={() => setQrUrl('')} maxWidth="xs" fullWidth>
-                <DialogContent sx={{ textAlign: 'center', p: 3 }}>
+                <DialogContent sx={{ position: 'relative', textAlign: 'center', p: 3 }}>
+                    <IconButton
+                        size="small"
+                        onClick={() => setQrUrl('')}
+                        aria-label={t('close')}
+                        sx={{ position: 'absolute', top: 8, right: 8 }}
+                    >
+                        <MdiIcon name="mdi-close" size={18} />
+                    </IconButton>
                     <QRCodeSVG value={qrUrl} size={240} level="M" />
                     <Typography variant="caption" sx={{ display: 'block', mt: 1.5 }}>{t('scQrHint')}</Typography>
                     <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5, wordBreak: 'break-all' }}>{qrUrl}</Typography>

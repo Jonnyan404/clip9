@@ -477,7 +477,7 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                     xs 下把滑块 `order` 排到最后并占满一整行，第一行就腾出来给标题了。
                     （`Tooltip` 不产生 DOM 节点，flex 子项仍是那个 `Box`，`order` 因此生效。） */}
                 <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                    <IconButton size="small" onClick={() => setTextFullscreen(false)}><MdiIcon name="mdi-arrow-left" size={18} /></IconButton>
+                    <IconButton size="small" onClick={() => setTextFullscreen(false)} aria-label={t('close')}><MdiIcon name="mdi-arrow-left" size={18} /></IconButton>
                     <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('enterTextToSend')}</span>
                     {/* 透明度滑块：只调面板**底色**（见上面 `slotProps.paper` 的说明）。 */}
                     <Tooltip title={t('fullscreenOpacity')}>
@@ -524,7 +524,12 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
 
             {/* 设备列表 */}
             <Dialog open={deviceDialog} onClose={() => setDeviceDialog(false)} maxWidth="sm" fullWidth>
-                <DialogTitle>{t('connectedDevices')}</DialogTitle>
+                <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <span style={{ flex: 1, minWidth: 0 }}>{t('connectedDevices')}</span>
+                    <IconButton size="small" onClick={() => setDeviceDialog(false)} aria-label={t('close')}>
+                        <MdiIcon name="mdi-close" size={18} />
+                    </IconButton>
+                </DialogTitle>
                 <DialogContent>
                     {devices.length === 0
                         ? <Typography variant="body2" color="text.secondary">{connected ? t('noDevicesConnected') : t('notConnectedToServer')}</Typography>

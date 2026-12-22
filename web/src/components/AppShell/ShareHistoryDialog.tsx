@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-    Box, Button, CircularProgress, Dialog, DialogContent, DialogTitle, Divider, List, ListItem, ListItemText, Stack, Typography,
+    Box, Button, CircularProgress, Dialog, DialogContent, DialogTitle, Divider, IconButton, List, ListItem, ListItemText, Stack, Typography,
 } from '@mui/material';
 import { errorMessage, formatTimestamp, prettyFileSize } from '@/lib/util';
 import { fetchShareRecords } from '@/services/share';
@@ -85,6 +85,9 @@ export function ShareHistoryDialog({ open, onClose }: { open: boolean; onClose: 
                 <Button size="small" variant="text" startIcon={<MdiIcon name="mdi-refresh" size={16} />} disabled={loading} onClick={() => void load()}>
                     {t('shareHistoryRefresh')}
                 </Button>
+                <IconButton size="small" onClick={onClose} aria-label={t('close')}>
+                    <MdiIcon name="mdi-close" size={18} />
+                </IconButton>
             </DialogTitle>
             <DialogContent dividers>
                 {loading && (

@@ -182,7 +182,6 @@
   "scScanToImport": "iPhone の「カメラ」で読み取る",
   "scAndroidAppHint": "アプリがまだない場合は、先に HTTP Shortcuts を入れてください（読み込みに必要です）：",
   "scAndroidSteps": "方法①: zip をダウンロードし、HTTP Shortcuts App の「インポート/エクスポート-->ファイルからインポート」で選んで、url / room / auth の 3 変数を入力します。\n方法②: リンクをコピーし、HTTP Shortcuts App の「インポート/エクスポート-->URL からインポート」に貼り付けて、url / room / auth の 3 変数を入力します。",
-  "scAndroidTimeoutHint": "大きなファイルの転送が 5 分を超えると timeout になります。HTTP Shortcuts で該当のショートカットを開き → 編集 → 高度な設定 → タイムアウト を 10 分以上に上げて再試行してください。",
   "scAndroidPackage": "Android 読み込み用パッケージ（5 件）",
   "scQrHint": "スマホでこのコードを読み取るとダウンロードできます",
   "clipboardClearedRefresh": "クリップボードがクリアされました、ページを更新して有効にしてください",

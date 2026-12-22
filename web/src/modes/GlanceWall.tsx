@@ -305,7 +305,12 @@ export default function GlanceWall() {
             </Dialog>
 
             <Dialog open={newRoomOpen} onClose={() => setNewRoomOpen(false)} maxWidth="xs" fullWidth>
-                <DialogTitle>{t('workbenchNewRoom')}</DialogTitle>
+                <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <span style={{ flex: 1, minWidth: 0 }}>{t('workbenchNewRoom')}</span>
+                    <IconButton size="small" onClick={() => setNewRoomOpen(false)} aria-label={t('close')}>
+                        <MdiIcon name="mdi-close" size={18} />
+                    </IconButton>
+                </DialogTitle>
                 <DialogContent>
                     <TextField
                         autoFocus

@@ -229,7 +229,12 @@ export function ActivityHeatmapDialog({
 
     return (
         <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ pb: 0.5 }}>{t('roomActivity')}</DialogTitle>
+            <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, pb: 0.5 }}>
+                <Box component="span" sx={{ flex: 1, minWidth: 0 }}>{t('roomActivity')}</Box>
+                <IconButton size="small" onClick={onClose} aria-label={t('close')}>
+                    <MdiIcon name="mdi-close" size={18} />
+                </IconButton>
+            </DialogTitle>
             <DialogContent>
                 {loading && (
                     <Stack alignItems="center" sx={{ py: 6 }}>

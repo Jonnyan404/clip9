@@ -182,7 +182,6 @@
   "scScanToImport": "Scan with the iPhone Camera app",
   "scAndroidAppHint": "No app yet? Install HTTP Shortcuts first — the package needs it:",
   "scAndroidSteps": "Method ①: download the zip, then pick it in the HTTP Shortcuts app via “Import/Export --> Import from file”, and fill in the url / room / auth variables.\nMethod ②: copy the link, then paste it in the HTTP Shortcuts app via “Import/Export --> Import from URL”, and fill in the url / room / auth variables.",
-  "scAndroidTimeoutHint": "If a large transfer takes over 5 minutes it can fail with a timeout: open the shortcut in HTTP Shortcuts → Edit → Advanced Settings → Timeout, raise it to 10 minutes or more, then try again.",
   "scAndroidPackage": "Android package (5 shortcuts)",
   "scQrHint": "Scan this to download on your phone",
   "clipboardClearedRefresh": "Clipboard cleared, refresh the page to take effect",

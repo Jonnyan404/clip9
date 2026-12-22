@@ -26,7 +26,12 @@ export function RoomDialog() {
 
     return (
         <Dialog open={open} onClose={() => useWebSocketStore.setState({ roomDialog: false })} maxWidth="xs" fullWidth>
-            <DialogTitle>{t('clipboardRoom')}</DialogTitle>
+            <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <span style={{ flex: 1, minWidth: 0 }}>{t('clipboardRoom')}</span>
+                <IconButton size="small" onClick={() => useWebSocketStore.setState({ roomDialog: false })} aria-label={t('close')}>
+                    <MdiIcon name="mdi-close" size={18} />
+                </IconButton>
+            </DialogTitle>
             <DialogContent>
                 <Typography variant="body2">{t('roomPrompt1')}</Typography>
                 <Typography variant="body2" sx={{ mb: 2 }}>{t('roomPrompt2')}</Typography>
