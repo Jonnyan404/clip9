@@ -17,9 +17,9 @@ import { SLASH_TEMPLATES, resolveSlashText, slashMenuShouldOpen, slashMenuShould
 import { runActionById } from '@/lib/actions/index.js';
 import { ComposerSlashMenu, type SlashTemplate } from '@/components/ComposerSlashMenu';
 import { TraditionalColorDialog } from '@/components/AppShell/TraditionalColorDialog';
-import { DonateDialog } from '@/components/AppShell/DonateDialog';
 import { ShortcutsDialog } from '@/components/ShortcutsDialog';
 import { MdiIcon } from '@/components/ui/MdiIcon';
+import { MuyuButton } from '@/components/ui/MuyuButton';
 
 export interface UnifiedComposerHandle {
     focus: (type?: string) => void;
@@ -54,7 +54,6 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
     const [slashMenu, setSlashMenu] = useState(false);
     const [textFullscreen, setTextFullscreen] = useState(false);
     const [deviceDialog, setDeviceDialog] = useState(false);
-    const [rewardDialog, setRewardDialog] = useState(false);
     const [colorDialog, setColorDialog] = useState(false);
     const [shortcutsDialog, setShortcutsDialog] = useState(false);
 
@@ -392,13 +391,9 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                             </Button>
                         </Tooltip>
                     )}
-                    {display.composerReward && (
-                        <Tooltip title={t('reward')}>
-                            <IconButton size="small" aria-label={t('reward')} onClick={() => setRewardDialog(true)}>
-                                <MdiIcon name="mdi-currency-cny" size={18} className="unified-composer__reward-icon" />
-                            </IconButton>
-                        </Tooltip>
-                    )}
+                    {/* ⚠️ 原「赞赏支持」金色闪动图标已换成木鱼（赞赏入口只剩「设置 → 关于」）：
+                        点击敲击 → 特效 + 按需拉一句免费一言；网络不可达时只留敲击特效。 */}
+                    {display.composerMuyu && <MuyuButton />}
                     {display.composerPalette && (
                         <Tooltip title={t('traditionalColors')}>
                             <IconButton size="small" aria-label={t('traditionalColors')} onClick={() => setColorDialog(true)}>
@@ -547,17 +542,6 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                         )}
                 </DialogContent>
             </Dialog>
-
-            {/* 赞助 —— 与设置里那个入口**共用一份定义**（见 DonateDialog 的注释）。
-                ⚠️ 这里曾有一份手抄的副本，漏掉了腾讯云 / 阿里云两个按钮，
-                于是 `cloudPromoHint` 的「可以看看这些活动价 👇」指向空气。
-                `showSectionTitle={false}`：标题已经就是 `rewardTitle`，不再重复一条同义的分组标题。 */}
-            <DonateDialog
-                open={rewardDialog}
-                onClose={() => setRewardDialog(false)}
-                titleKey="rewardTitle"
-                showSectionTitle={false}
-            />
 
             <TraditionalColorDialog open={colorDialog} onClose={() => setColorDialog(false)} />
             <ShortcutsDialog open={shortcutsDialog} onClose={() => setShortcutsDialog(false)} />

@@ -12,6 +12,7 @@ import { useDisplaySettings } from '@/hooks/useDisplaySettings';
 import { useThemeStore } from '@/stores/themeStore';
 import { buildId } from '@/services/swUpdate';
 import { MdiIcon } from '@/components/ui/MdiIcon';
+import { WoodenFishIcon } from '@/components/ui/WoodenFishIcon';
 import {
     API_BASE_LIST_MAX, API_BASE_URL, apiBaseLabel, normalizeApiBase,
     readActiveApiBase, readSavedApiBases, writeActiveApiBase, writeSavedApiBases,
@@ -530,7 +531,11 @@ export function SettingsDialog({
                                                         />
                                                     }
                                                 >
-                                                    <MdiIcon name={toggle.icon} style={iconStyle} />
+                                                    {toggle.icon === 'muyu' ? (
+                                                        <WoodenFishIcon size={18} style={iconStyle} />
+                                                    ) : (
+                                                        <MdiIcon name={toggle.icon} style={iconStyle} />
+                                                    )}
                                                     <ListItemText primary={t(toggle.labelKey)} />
                                                 </ListItem>
                                                 {/* ⚠️★ 这三项**紧跟着**「分享时弹出设置框」那一行，不能排在组末尾

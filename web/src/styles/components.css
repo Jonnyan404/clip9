@@ -891,20 +891,113 @@
     background: rgba(15, 23, 42, 0.78);
 }
 
-/* ── 输入区：赞赏图标的金色闪动（web-vue3 UnifiedComposer.vue）────────────── */
-.unified-composer__reward-icon {
-    color: #f5b301;
-    animation: unified-composer-reward-shine 2s ease-in-out infinite;
+/* ── 输入区：木鱼（敲击特效 + 功德 +1）─────────────────────────────────────
+   原来的金色闪动赞赏图标已撤掉，赞赏入口只剩「设置 → 关于」。
+   图标用暖木色（#b45309 浅底 5.0:1 / #fbbf24 深底 >7:1，都过图形 3:1）；不再常驻闪动，
+   只有点击时才播放敲击、光圈与浮字 —— 常态下不抢注意力。 */
+.muyu-button {
+    --muyu-ink: #b45309;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 
-@keyframes unified-composer-reward-shine {
-    0%, 100% {
-        filter: brightness(1);
-        text-shadow: 0 0 0 rgba(245, 179, 1, 0);
-    }
-    50% {
-        filter: brightness(1.45);
-        text-shadow: 0 0 6px rgba(245, 179, 1, 0.85);
+.dark .muyu-button,
+[data-theme='dark'] .muyu-button,
+.v-theme--dark .muyu-button {
+    --muyu-ink: #fbbf24;
+}
+
+.muyu-button .muyu-icon {
+    display: block;
+    color: var(--muyu-ink);
+    transform-origin: 50% 68%;
+}
+
+.muyu-button .muyu-icon.is-hit {
+    animation: muyu-knock 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.muyu-fx {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.muyu-fx__ring {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 18px;
+    height: 18px;
+    margin: -9px 0 0 -9px;
+    border-radius: 50%;
+    border: 2px solid var(--muyu-ink);
+    animation: muyu-ring 0.55s ease-out forwards;
+}
+
+.muyu-fx__merit {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 2px);
+    transform: translateX(-50%);
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: var(--mui-palette-background-paper);
+    border: 1px solid var(--mui-palette-divider);
+    color: var(--muyu-ink);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: nowrap;
+    animation: muyu-merit-fly 0.8s ease-out forwards;
+}
+
+@keyframes muyu-knock {
+    0% { transform: scale(1) rotate(0deg); }
+    30% { transform: scale(0.84, 0.9) rotate(-9deg); }
+    65% { transform: scale(1.08, 1.02) rotate(3deg); }
+    100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes muyu-ring {
+    0% { opacity: 0.55; transform: scale(0.35); }
+    100% { opacity: 0; transform: scale(2.1); }
+}
+
+@keyframes muyu-merit-fly {
+    0% { opacity: 0; transform: translate(-50%, 4px) scale(0.9); }
+    18% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -26px) scale(1.02); }
+}
+
+/* 一言气泡（Popper 挂在 body 上，z-index 1250 低于 Dialog 1300） */
+.muyu-quote {
+    max-width: min(280px, calc(100vw - 32px));
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--mui-palette-divider);
+}
+
+.muyu-quote__text {
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+
+.muyu-quote__source {
+    display: block;
+    margin-top: 4px;
+    text-align: right;
+    color: var(--mui-palette-text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .muyu-button .muyu-icon.is-hit,
+    .muyu-fx__ring,
+    .muyu-fx__merit {
+        animation: none;
+        opacity: 0;
     }
 }
 

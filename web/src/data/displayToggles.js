@@ -63,7 +63,7 @@ export const DISPLAY_TOGGLES = [
     { key: 'timelineSearch', group: 'content', labelKey: 'showTimelineSearch', icon: 'mdi-magnify', modes: ONLY_DEFAULT },
 
     // ── 输入区（标准模式输入框下方那排小图标）────────────────────────
-    // 文案复用已有的 traditionalColors / shortcuts / toggleDarkMode / reward，
+    // 文案复用已有的 traditionalColors / shortcuts / toggleDarkMode / muyu，
     // 不另造同义词。
     // 输入框右上角的「全屏」按钮不在这里 —— 它贴着输入框，属于输入区本身，
     // 不是那排可收的图标。
@@ -72,7 +72,7 @@ export const DISPLAY_TOGGLES = [
     { key: 'composerPalette', group: 'composer', labelKey: 'traditionalColors', icon: 'mdi-palette-swatch', modes: ONLY_DEFAULT },
     { key: 'composerShortcuts', group: 'composer', labelKey: 'shortcuts', icon: 'mdi-flash', modes: ONLY_DEFAULT },
     { key: 'composerTheme', group: 'composer', labelKey: 'toggleDarkMode', icon: 'mdi-weather-night', modes: ONLY_DEFAULT },
-    { key: 'composerReward', group: 'composer', labelKey: 'reward', icon: 'mdi-currency-cny', modes: ONLY_DEFAULT },
+    { key: 'composerMuyu', group: 'composer', labelKey: 'muyu', icon: 'muyu', modes: ONLY_DEFAULT },
     // 两个「整块关掉」的开关：文本输入框 / 上传文件。
     // 关掉整块是给「只想收、不想发」或「只用其中一种」的人用的 ——
     // 只关图标那排解决不了这个（图标底下还留着空输入框）。
@@ -144,7 +144,7 @@ export const DEFAULT_DISPLAY = {
     composerPalette: true,
     composerShortcuts: true,
     composerTheme: true,
-    composerReward: true,
+    composerMuyu: true,
     // 默认开：跟上面那排图标同一条理由 —— 默认关等于「升级后功能消失」。
     composerText: true,
     composerUpload: true,
