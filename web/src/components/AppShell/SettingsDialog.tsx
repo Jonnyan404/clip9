@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useColorScheme } from '@mui/material/styles';
 import {
-    Button, Dialog, DialogContent, DialogTitle, Divider, IconButton, List, ListItem, ListItemText,
+    Box, Button, Dialog, DialogContent, DialogTitle, Divider, IconButton, List, ListItem, ListItemText,
     MenuItem, Select, Stack, Switch, Tab, Tabs, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import { DISPLAY_GROUPS, togglesForMode } from '@/data/displayToggles.js';
@@ -418,11 +418,56 @@ export function SettingsDialog({
                                 <MdiIcon name="mdi-github" style={iconStyle} />
                                 <ListItemText
                                     primary={
-                                        <a href="https://github.com/Jonnyan404/clip9" target="_blank" rel="noopener" style={{ color: 'inherit' }}>
+                                        <a href="https://github.com/Jonnyan404/clip9" target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>
                                             {t('github')}
                                         </a>
                                     }
                                 />
+                            </ListItem>
+                        </List>
+
+                        {/* ⚠️ 同作者项目：只做进 web 界面（桌面壳用自己的 UI，不共享这里），
+                            ⚠️ 硬编码展示、无设置开关 —— Jonny 2026-12-23 的决定。
+                            目前只放 Nav-File-Hub 一个；整行是外链，新标签打开。 */}
+                        <Typography variant="subtitle2" color="text.secondary" sx={{ mt: 1.5 }}>
+                            {t('authorProjects')}
+                        </Typography>
+                        <List dense disablePadding>
+                            <ListItem disableGutters sx={{ py: 0 }}>
+                                <Box
+                                    component="a"
+                                    href="https://github.com/Jonnyan404/nav-file-hub"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    sx={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        width: '100%',
+                                        color: 'inherit',
+                                        textDecoration: 'none',
+                                        py: 0.75,
+                                        px: 0.5,
+                                        mx: -0.5,
+                                        borderRadius: 1,
+                                        '&:hover': { bgcolor: 'action.hover' },
+                                        '&:hover .author-project-name': { textDecoration: 'underline' },
+                                        '&:focus-visible': {
+                                            outline: '2px solid var(--mui-palette-primary-main)',
+                                            outlineOffset: 1,
+                                        },
+                                    }}
+                                >
+                                    <MdiIcon name="mdi-compass-outline" style={iconStyle} />
+                                    <ListItemText
+                                        primary={<span className="author-project-name">Nav-File-Hub</span>}
+                                        secondary={t('authorProjectNavFileHubDesc')}
+                                        sx={{
+                                            minWidth: 0,
+                                            '& .MuiListItemText-secondary': { overflowWrap: 'anywhere' },
+                                        }}
+                                    />
+                                    <MdiIcon name="mdi-open-in-new" size={14} />
+                                </Box>
                             </ListItem>
                         </List>
                         <Divider sx={{ my: 1 }} />
