@@ -176,9 +176,7 @@ pub async fn upload(
                 StatusCode::PAYLOAD_TOO_LARGE,
                 "file_too_large",
                 "File too large",
-                &format!(
-                    "文件大小超出限制 (最大 {limit} 字节，{name} 至少 {size} 字节)"
-                ),
+                &format!("文件大小超出限制 (最大 {limit} 字节，{name} 至少 {size} 字节)"),
             );
         }
         Err(UploadReadError::Io(e)) => {
@@ -224,7 +222,10 @@ pub async fn upload(
     }
 
     if !multi {
-        let file = stored.into_iter().next().expect("read_multipart_files 保证至少一个文件");
+        let file = stored
+            .into_iter()
+            .next()
+            .expect("read_multipart_files 保证至少一个文件");
         return match record_file_message(&state, &headers, peer, &query, file.clone()).await {
             Ok(recorded) => legacy_response(&recorded),
             Err(resp) => {

@@ -197,5 +197,8 @@ async fn an_oversize_part_leaves_no_orphan_bytes_on_disk() {
         .expect("读上传目录")
         .filter_map(|entry| entry.ok())
         .collect();
-    assert!(leftovers.is_empty(), "失败后不该留下半截文件：{leftovers:?}");
+    assert!(
+        leftovers.is_empty(),
+        "失败后不该留下半截文件：{leftovers:?}"
+    );
 }

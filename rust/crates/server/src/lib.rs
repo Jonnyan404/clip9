@@ -249,14 +249,8 @@ pub fn router(state: Arc<AppState>) -> Router {
         // ⚠️ `/upload/chunk`（初始化，body 是文件名）和 `/upload/chunk/{uuid}`（追加分片）
         // 是**两条不同的路由** —— Go 那边靠「路径后缀 + Content-Type 全等」在一个 handler 里
         // 分叉，这里交给路由表分，更清楚。
-        .route(
-            "/upload",
-            post(files::upload).fallback(only_post),
-        )
-        .route(
-            "/upload/chunk",
-            post(files::upload).fallback(only_post),
-        )
+        .route("/upload", post(files::upload).fallback(only_post))
+        .route("/upload/chunk", post(files::upload).fallback(only_post))
         .route(
             "/upload/chunk/{uuid}",
             post(files::chunk)
