@@ -105,7 +105,12 @@ docker run -d --name clip9 \
 | Docker / Docker Compose / NAS 上用 Docker | [Docker 部署](https://jonnyan404.github.io/clip9/docs/install/docker.html) |
 | 飞牛 fnOS 原生包（`.fpk`）与 NAS 注意事项 | [NAS 与 fnOS](https://jonnyan404.github.io/clip9/docs/install/nas.html) |
 | OpenWrt 路由器（apk / ipk + LuCI） | [OpenWrt 路由器](https://jonnyan404.github.io/clip9/docs/install/openwrt.html) |
-| 独立二进制 / Homebrew / 桌面端 / Android 开服 / 手机快捷指令 / Cloudflare Workers / 前后端分离 / 源码构建 | [其他方式](https://jonnyan404.github.io/clip9/docs/install/other.html) |
+| 独立二进制（Linux / macOS / Windows） | [独立二进制](https://jonnyan404.github.io/clip9/docs/install/binary.html) |
+| Homebrew（macOS / Linux，服务端或桌面端） | [Homebrew](https://jonnyan404.github.io/clip9/docs/install/homebrew.html) |
+| Cloudflare Workers（Serverless 部署） | [Cloudflare Workers](https://jonnyan404.github.io/clip9/docs/install/workers.html) |
+| 前后端分离部署（界面放 CDN，机器只跑 API） | [前后端分离部署](https://jonnyan404.github.io/clip9/docs/install/split.html) |
+| Android 手机当服务端 | [Android 手机当服务端](https://jonnyan404.github.io/clip9/docs/install/android.html) |
+| 桌面客户端 / 手机快捷指令 / 从源码构建 | [其他方式](https://jonnyan404.github.io/clip9/docs/install/other.html) |
 | HTTPS、nginx / Caddy 反向代理、WebSocket、子路径 `PREFIX` | [HTTPS 与反向代理](https://jonnyan404.github.io/clip9/docs/install/https.html) |
 | 全部配置字段、环境变量、备份与升级 | [配置参考](https://jonnyan404.github.io/clip9/docs/install/config.html) |
 | 把 Go 版的 `history.json` / `uploads/` 搬过来 | [从 Go 版迁移](https://jonnyan404.github.io/clip9/docs/install/migrate.html) |

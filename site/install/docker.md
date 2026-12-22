@@ -65,7 +65,7 @@ docker compose up -d
 | `latest` / `vX.Y.Z` | 内嵌前端的服务端 | 默认。容器自己提供界面，打开 `http://<地址>:9501` 即可 |
 | `noui` / `vX.Y.Z-noui` | 不带前端（`/` 是一页说明），其余相同 | 前后端分离：界面放 CDN / 静态托管，容器只当 API |
 
-`latest` 只在正式发布时更新，预发布只有 `vX.Y.Z` 标签。`noui` 部署必须给 `ALLOW_ORIGINS` 填前端来源，见 [其他方式：前后端分离](/install/other#frontend-backend-split)。
+`latest` 只在正式发布时更新，预发布只有 `vX.Y.Z` 标签。`noui` 部署必须给 `ALLOW_ORIGINS` 填前端来源，见 [前后端分离部署](/install/split)。
 
 ## 数据与权限 {#data-and-permissions}
 

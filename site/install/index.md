@@ -12,9 +12,12 @@ clip9 装好后就是一个监听 **9501** 端口的服务：浏览器打开 `ht
 | 有服务器或 NAS，能跑 Docker | **Docker（推荐）** | [Docker 部署](/install/docker) |
 | 飞牛 fnOS，不想开 Docker | **fnOS 原生包（`.fpk`）** | [NAS 与 fnOS](/install/nas) |
 | 有一台 OpenWrt 路由器 | 服务端包 + LuCI 界面 | [OpenWrt 路由器](/install/openwrt) |
-| 不想维护机器，或要做公开演示 | Cloudflare Workers | [其他方式](/install/other#cloudflare-workers) |
-| 旧 Android 手机作为服务端 | Android 应用开服 | [其他方式](/install/other#android-phone-as-a-server) |
-| 只要桌面客户端（自带服务端） | 桌面客户端 | [其他方式](/install/other#桌面客户端) |
+| 想直接跑单个二进制（Linux / macOS / Windows） | 独立二进制 | [独立二进制](/install/binary) |
+| macOS / Linux 想用包管理器 | Homebrew | [Homebrew](/install/homebrew) |
+| 不想维护服务器，或要做公开演示 | Cloudflare Workers | [Cloudflare Workers](/install/workers) |
+| 界面放 CDN、机器只跑 API | 前后端分离 | [前后端分离部署](/install/split) |
+| 旧 Android 手机作为服务端 | Android 应用开服 | [Android 手机当服务端](/install/android) |
+| 只要桌面客户端（自带服务端） | 桌面客户端 | [其他方式](/install/other#desktop-client) |
 | 已经在用 Go 版，要搬数据 | 先装新版，再迁移 | [从 Go 版迁移](/install/migrate) |
 
 ## 三分钟最短路径：Docker

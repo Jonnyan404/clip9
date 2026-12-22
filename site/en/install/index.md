@@ -12,8 +12,11 @@ Once installed, clip9 is a service listening on port **9501**. Open `http://<ser
 | You have a server or NAS that can run Docker | **Docker (recommended)** | [Docker](/en/install/docker) |
 | fnOS NAS and you would rather not use Docker | **Native fnOS package (`.fpk`)** | [NAS & fnOS](/en/install/nas) |
 | You have an OpenWrt router | Server package + LuCI UI | [OpenWrt router](/en/install/openwrt) |
-| No machine to maintain, or a public demo | Cloudflare Workers | [Other methods](/en/install/other#cloudflare-workers) |
-| An old Android phone as the server | Android app | [Other methods](/en/install/other#android-phone-as-a-server) |
+| Just want a single binary (Linux / macOS / Windows) | Standalone binary | [Standalone binary](/en/install/binary) |
+| Prefer a package manager on macOS / Linux | Homebrew | [Homebrew](/en/install/homebrew) |
+| No server to maintain, or a public demo | Cloudflare Workers | [Cloudflare Workers](/en/install/workers) |
+| UI on a CDN, machine runs only the API | Split deployment | [Split deployment](/en/install/split) |
+| An old Android phone as the server | Android app | [Android phone as a server](/en/install/android) |
 | Only need the desktop app (includes a server) | Desktop client | [Other methods](/en/install/other#desktop-client) |
 | Already running the Go version and moving data | Install the new version first | [Migrate from Go](/en/install/migrate) |
 

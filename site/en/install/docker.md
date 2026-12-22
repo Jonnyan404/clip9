@@ -65,7 +65,7 @@ docker compose up -d
 | `latest` / `vX.Y.Z` | Server with embedded frontend | Default. The container serves the UI at `http://<address>:9501` |
 | `noui` / `vX.Y.Z-noui` | No frontend (`/` explains this); everything else is the same | Split deployment: host the UI on a CDN or static host, keep this container as the API |
 
-`latest` moves on stable releases only; prereleases are published as `vX.Y.Z` tags only. A `noui` deployment must set `ALLOW_ORIGINS` to the frontend origin. See [Other methods: split deployment](/en/install/other#frontend-backend-split).
+`latest` moves on stable releases only; prereleases are published as `vX.Y.Z` tags only. A `noui` deployment must set `ALLOW_ORIGINS` to the frontend origin. See [Split deployment](/en/install/split).
 
 ## Data and permissions {#data-and-permissions}
 
