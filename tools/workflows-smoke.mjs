@@ -1741,23 +1741,40 @@ const pkgApk = read('openwrt/scripts/package-openwrt-apk.sh');
     }
   }
 
-  // ⑤ 文档：这个变量得有人写出来，不然只能靠读 entrypoint
+  // ⑤ 文档：这些说明得有人写出来，不然只能靠读 entrypoint / Dockerfile。
+  // ⚠️ 2026-12 起文档从 README 收拢到 `site/` 的 VitePress 文档站（README 只做入口），
+  // 所以判据改成读文档源，README 只要求指到文档站。
   const readme = read('README.md');
   if (readme === null) {
     problems.push('读不到 README.md');
-  } else {
-    if (!readme.includes('ALLOW_ORIGINS')) {
-      problems.push('README 里没有 `ALLOW_ORIGINS`（Docker 用户找不到这个开关）');
-    }
-    if (!/\bnoui\b/.test(readme)) {
-      problems.push('README 里没有提 `noui` 镜像标签');
-    }
-    // ⚠️ NAS 那一节是 2026-10-28 加的（飞牛 fnOS 的评估结论）：它同时是**唯一**写着
-    // 「PWA 要 HTTPS」「反代要放行 WebSocket」「数据目录别放系统盘」这三条的地方 ——
-    // 掉了不会有任何报错，只会有人照着旧文档装完发现装不成 PWA。
-    if (!/fnOS/.test(readme)) {
-      problems.push('README 里没有 NAS（飞牛 fnOS）那一节');
-    }
+  } else if (!/jonnyan404\.github\.io\/clip9\/docs/.test(readme)) {
+    problems.push('README 没有链接到文档站（jonnyan404.github.io/clip9/docs）—— 安装说明在文档里');
+  }
+  const docSources = [
+    'site/install/index.md',
+    'site/install/docker.md',
+    'site/install/nas.md',
+    'site/install/openwrt.md',
+    'site/install/https.md',
+    'site/install/config.md',
+    'site/install/troubleshoot.md',
+  ];
+  const docParts = docSources.map((rel) => ({ rel, text: read(rel) }));
+  for (const { rel, text } of docParts) {
+    if (text === null) problems.push(`读不到文档源 ${rel}`);
+  }
+  const docs = docParts.map((part) => part.text ?? '').join('\n');
+  if (!docs.includes('ALLOW_ORIGINS')) {
+    problems.push('文档里没有 `ALLOW_ORIGINS`（Docker 用户找不到这个开关）');
+  }
+  if (!/\bnoui\b/.test(docs)) {
+    problems.push('文档里没有提 `noui` 镜像标签');
+  }
+  // ⚠️ NAS 那一节是 2026-10-28 加的（飞牛 fnOS 的评估结论）：它同时是**唯一**写着
+  // 「PWA 要 HTTPS」「反代要放行 WebSocket」「数据目录别放系统盘」这三条的地方 ——
+  // 掉了不会有任何报错，只会有人照着旧文档装完发现装不成 PWA。
+  if (!/fnOS/.test(docs)) {
+    problems.push('文档里没有 NAS（飞牛 fnOS）一节');
   }
 
   if (!problems.length) ok(label);

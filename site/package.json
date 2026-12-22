@@ -1,0 +1,14 @@
+{
+  "name": "clip9-docs",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "docs:dev": "node scripts/sync-shots.mjs && vitepress dev --host 127.0.0.1",
+    "docs:build": "node scripts/sync-shots.mjs && vitepress build",
+    "docs:preview": "vitepress preview --host 127.0.0.1"
+  },
+  "devDependencies": {
+    "vitepress": "1.6.4"
+  }
+}

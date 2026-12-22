@@ -18,6 +18,8 @@
 //   · 跳过 http(s) / `#锚点` / `mailto:`。
 //   · 跳过代码块里的内容（那里会出现 `[…](…)` 形状的**示例**，不是真链接）。
 //   · 相对路径按**该文件所在目录**解析（这正是 cloudflare 那三个错的成因）。
+//   · `site/` 下的 VitePress 文档用站内绝对路径（`/install/docker`、`/install/`、`/en/`），
+//     按 `site/` 页面源解析（允许 `.md`、目录 `index.md`、`.html` 对应 `.md` 以及 `public/` 静态资源）。
 //
 // ── 反向检查（不失败）─────────────────────────────────────────────────────────
 //
@@ -69,6 +71,28 @@ function trackedMarkdown() {
 
 const LINK = /\[[^\]]*\]\(([^)\s]+)\)/g;
 
+const SITE_ROOT = resolve(ROOT, 'site');
+
+/**
+ * VitePress 文档里的站内绝对链接（`/install/docker`、`/install/`、`/`、`/shots/web.png`）
+ * 解析到 `site/` 下的页面源或 `site/public/` 资源。返回 `{ ok, tried }`。
+ * ⚠️ 只用于 `site/` 目录下的 markdown：其它 markdown 里的根路径本来就不该存在，仍按原来的相对规则判红。
+ */
+function resolveSiteLink(target) {
+  const clean = target.split('#')[0].split('?')[0];
+  if (!clean.startsWith('/') || clean.startsWith('//')) return { ok: false, tried: [] };
+  const rel = clean.replace(/^\/+/, '');
+  const base = join(SITE_ROOT, rel);
+  const tried = [
+    join(SITE_ROOT, rel + '.md'),
+    join(base, 'index.md'),
+    join(SITE_ROOT, 'public', rel),
+    base,
+  ];
+  if (rel.endsWith('.html')) tried.push(join(SITE_ROOT, rel.slice(0, -5) + '.md'));
+  return { ok: tried.some((candidate) => existsSync(candidate)), tried };
+}
+
 /** 去掉围栏代码块 —— 里面的 `[…](…)` 是示例。 */
 const stripFences = (text) => text.replace(/```[\s\S]*?```/g, '');
 
@@ -93,12 +117,23 @@ function checkFile(rel) {
       const target = m[1];
       if (/^(https?:|#|mailto:)/.test(target)) continue;
       links += 1;
-      const resolved = resolve(dirname(path), target.split('#')[0]);
-      if (!existsSync(resolved)) {
-        fail(
-          `${rel}:${i + 1} 链接指向的文件不存在`,
-          `[${target}] 解析到 ${resolved}\n    ${line.trim()}`,
-        );
+      const isSiteDoc = rel === 'site' || rel.startsWith('site/');
+      if (isSiteDoc && target.startsWith('/') && !target.startsWith('//')) {
+        const { ok, tried } = resolveSiteLink(target);
+        if (!ok) {
+          fail(
+            `${rel}:${i + 1} VitePress 站内链接指向的页面不存在`,
+            `[${target}] 在 site/ 下找不到（试过：\n      ${tried.join('\n      ')}）\n    ${line.trim()}`,
+          );
+        }
+      } else {
+        const resolved = resolve(dirname(path), target.split('#')[0]);
+        if (!existsSync(resolved)) {
+          fail(
+            `${rel}:${i + 1} 链接指向的文件不存在`,
+            `[${target}] 解析到 ${resolved}\n    ${line.trim()}`,
+          );
+        }
       }
     }
   });

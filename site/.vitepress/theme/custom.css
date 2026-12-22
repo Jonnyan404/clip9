@@ -1,0 +1,29 @@
+/* 只做很小的补充：正文截图给一点边框和圆角，首页截图用两列网格。 */
+.vp-doc img {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 10px;
+}
+
+.shot-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 20px 0 8px;
+}
+
+.shot-grid figure {
+  margin: 0;
+}
+
+.shot-grid figcaption {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--vp-c-text-2);
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .shot-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,19 +1,25 @@
 name: Deploy GitHub Pages
 
-# 站点是 `docs/` 下的纯静态文件（**无构建步骤**），所以这个 workflow 只做「打包 + 发布」。
+# 站点由两部分拼成：
+#   1. 老落地页与 API 规格：`docs/` 下的纯静态文件（落地页 `/clip9/`、`/clip9/spec.html`）
+#   2. VitePress 文档站：`site/` 构建到 `/clip9/docs/`（中英双语 + 本地全文搜索）
 #
 # ⚠️★ 第一次跑之前要在仓库 Settings → Pages → Source 里选 **"GitHub Actions"** ——
 # 选成 "Deploy from a branch" 的话这个 workflow 不会触发，而**它不会报错**，
 # 只是 Pages 那边一直显示上一次的分支部署。这是这类 workflow 最容易卡住的一步。
 #
-# ⚠️ 只在 `docs/**` 动过时才跑：站点内容与源码无关，为一次 `rust/` 的改动静默重发一遍
+# ⚠️ 只在 `docs/**` 或 `site/**` 动过时才跑：站点内容与源码无关，为一次 `rust/` 的改动静默重发一遍
 # 只会让 Actions 记录变吵，也会让「上一次部署对应哪版文档」变得说不清。
+#
+# ⚠️ 站点根 `/clip9/` 是落地页；VitePress 的 `base` 必须是 `/clip9/docs/`（见 `site/.vitepress/config.mts`），
+# 两边要一起改。产物拼装顺序：先放落地页 / 规格 / 截图 / openapi，再把 VitePress 产物放进 `docs/` 子目录。
 
 on:
   push:
     branches: [main]
     paths:
       - 'docs/**'
+      - 'site/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -37,11 +43,34 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install docs dependencies
+        working-directory: site
+        run: npm ci
+
+      - name: Build VitePress docs
+        working-directory: site
+        run: npm run docs:build
+
+      - name: Assemble Pages output
+        run: |
+          set -euo pipefail
+          rm -rf pages-dist
+          mkdir -p pages-dist/docs
+          cp docs/index.html docs/spec.html pages-dist/
+          cp -R docs/openapi docs/shots pages-dist/
+          cp -R site/.vitepress/dist/. pages-dist/docs/
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: docs
+          path: pages-dist
 
       - id: deployment
         uses: actions/deploy-pages@v4

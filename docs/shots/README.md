@@ -1,6 +1,6 @@
 # 截图放这里
 
-README 的「界面截图」那一节与落地页（`docs/pages/`）都引用这三个文件：
+README 的「界面截图」那一节、落地页（`docs/index.html`）与文档站首页（`site/index.md`，经 `site/scripts/sync-shots.mjs` 同步到 `site/public/shots`）都引用这三个文件：
 
 | 文件 | 是什么 | 怎么重拍 |
 |---|---|---|
