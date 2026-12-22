@@ -982,9 +982,12 @@
 }
 
 .quote-bar__inner {
-    display: flex;
+    /* 三列等宽边列（木鱼 / 刷新）+ 中间内容列，中间句子在整条里**真正居中**，
+       不会被右侧刷新按钮把中心带偏。 */
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) 24px;
     align-items: center;
-    gap: 8px;
+    column-gap: 8px;
     box-sizing: border-box;
     max-width: var(--mode-max, 100%);
     min-width: 0;
@@ -1004,25 +1007,33 @@
     color: #fbbf24;
 }
 
+.quote-bar__content {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: baseline;
+    column-gap: 6px;
+    row-gap: 0;
+    min-width: 0;
+    text-align: center;
+}
+
 .quote-bar__text,
 .quote-bar__source {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     color: var(--mui-palette-text-secondary);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .quote-bar__source {
-    max-width: 42%;
+    max-width: 100%;
 }
 
 .quote-bar__refresh-wrap {
-    flex: none;
     display: inline-flex;
     align-items: center;
-    margin-left: auto;
+    justify-content: flex-end;
 }
 
 .quote-bar__refresh {
@@ -1045,18 +1056,15 @@
 }
 @media (max-width: 600px) {
     .quote-bar__inner {
-        gap: 6px;
+        column-gap: 6px;
         min-height: 26px;
         padding-top: 3px;
         padding-bottom: 3px;
     }
 
+    /* 窄屏放下来源会挤掉句子、还容易折半边；隐藏来源，把整行留给句子。 */
     .quote-bar__source {
         display: none;
-    }
-
-    .quote-bar__text {
-        flex: 1 1 auto;
     }
 }
 

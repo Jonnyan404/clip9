@@ -88,14 +88,17 @@ export function QuoteBar() {
         <Box component="footer" className="quote-bar" aria-label={t('quoteBarLabel')}>
             <Box className="quote-bar__inner">
                 <WoodenFishIcon size={14} className="quote-bar__icon" />
-                <Typography variant="caption" component="span" className="quote-bar__text" title={fullTitle}>
-                    {quote.text}
-                </Typography>
-                {quote.source && (
-                    <Typography variant="caption" component="span" className="quote-bar__source" title={quote.source}>
-                        — {quote.source}
+                {/* 中间内容列：句子 + 出处一起居中，长句自动换行、不省略（见 CSS）。 */}
+                <Box className="quote-bar__content">
+                    <Typography variant="caption" component="span" className="quote-bar__text" title={fullTitle}>
+                        {quote.text}
                     </Typography>
-                )}
+                    {quote.source && (
+                        <Typography variant="caption" component="span" className="quote-bar__source" title={quote.source}>
+                            — {quote.source}
+                        </Typography>
+                    )}
+                </Box>
                 <Box component="span" className="quote-bar__refresh-wrap">
                     <Tooltip title={t('quoteRefresh')}>
                         <IconButton

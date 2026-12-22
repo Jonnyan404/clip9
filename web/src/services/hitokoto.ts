@@ -1,11 +1,11 @@
 /**
- * 免费一言接口（Hitokoto）—— **临时**接入，仅标准模式敲木鱼时按需拉一句。
+ * 免费一言接口（Hitokoto）—— **临时**接入，由全局底部 `QuoteBar` 首屏空闲/手动刷新时拉一句。
  *
  * ⚠️★ 全部请求都发生在这里，将来换源或删掉只动这个文件 + `MuyuButton`。
- * ⚠️ 仅用户点击时调用：不在启动/轮询时发请求，不写 localStorage，不缓存到 Service Worker；
+ * ⚠️ 仅在首屏空闲或用户点「换一句」时调用，不轮询，不写 localStorage，不缓存到 Service Worker；
  * 网络不可达、超时、非 200 或结构不对都返回 `null`，由调用方静默处理（不弹错误）。
  * ⚠️ `credentials: 'omit'` + `referrerPolicy: 'no-referrer'`：不把自托管站点的地址/凭据带给第三方。
- * ⚠️ 免费公共接口经不起连点：调用方需节流（见 `MuyuButton` 的 1 秒冷却）。
+ * ⚠️ 免费公共接口经不起连点：调用方需节流（`QuoteBar` 用 loadingRef 拦住并发刷新）。
  */
 
 export interface HitokotoQuote {
@@ -18,7 +18,7 @@ const HITOKOTO_ENDPOINT = 'https://v1.hitokoto.cn/';
 
 /**
  * 请求参数：句子类型 **d / f / h / j**（文学 / 来自网络 / 影视 / 网易云），
- * 长度收在气泡宽度内（Jonny 2026-12-23 指定 dfhj）。
+ * 长度收在底部条宽度内（Jonny 2026-12-23 指定 dfhj）。
  */
 const QUERY: Array<[string, string]> = [
     ['encode', 'json'],
