@@ -16,13 +16,17 @@ export interface HitokotoQuote {
 
 const HITOKOTO_ENDPOINT = 'https://v1.hitokoto.cn/';
 
-/** 请求参数：文学(d) / 诗词(i) / 哲学(k)，长度收在弹窗宽度内。 */
+/**
+ * 请求参数：句子类型 **d / f / h / j**（文学 / 来自网络 / 影视 / 网易云），
+ * 长度收在气泡宽度内（Jonny 2026-12-23 指定 dfhj）。
+ */
 const QUERY: Array<[string, string]> = [
     ['encode', 'json'],
     ['charset', 'utf-8'],
     ['c', 'd'],
-    ['c', 'i'],
-    ['c', 'k'],
+    ['c', 'f'],
+    ['c', 'h'],
+    ['c', 'j'],
     ['min_length', '5'],
     ['max_length', '48'],
 ];
@@ -36,10 +40,14 @@ export async function fetchHitokoto(signal?: AbortSignal): Promise<HitokotoQuote
     for (const [key, value] of QUERY) {
         url.searchParams.append(key, value);
     }
+    // ⚠️★ API 在 Cloudflare 后面按 URL 缓存（实测 `cf-cache-status: EXPIRED`）：
+    // 不加唯一参数时连续点木鱼会反复拿到同一句；`cache: 'no-store'` 再挡一层浏览器缓存。
+    url.searchParams.set('_', `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
     try {
         const response = await fetch(url.toString(), {
             signal,
             method: 'GET',
+            cache: 'no-store',
             credentials: 'omit',
             referrerPolicy: 'no-referrer',
             headers: { Accept: 'application/json' },
