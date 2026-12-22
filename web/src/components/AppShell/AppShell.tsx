@@ -19,6 +19,7 @@ import { DonateDialog } from './DonateDialog';
 import { TraditionalColorDialog } from './TraditionalColorDialog';
 import { ShareHistoryDialog } from './ShareHistoryDialog';
 import { ActivityHeatmapDialog } from './ActivityHeatmapDialog';
+import { QuoteBar } from './QuoteBar';
 import { ToastHost } from './ToastHost';
 import { MediaViewer } from '@/components/viewer/MediaViewer';
 
@@ -226,6 +227,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                         </Box>
                     )}
                 </Box>
+
+                {/* 全局底部一言条：全模式共用、进布局流（不遮挡内容）；无数据时返回 null。 */}
+                <QuoteBar />
 
                 {/* 窄屏：房间列表走底部抽屉 */}
                 <Drawer anchor="bottom" open={roomSheetOpen} onClose={() => useRoomsStore.getState().closeRoomSheet()}>

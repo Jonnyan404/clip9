@@ -972,24 +972,92 @@
     100% { opacity: 0; transform: translate(-50%, -26px) scale(1.02); }
 }
 
-/* 一言气泡（Popper 挂在 body 上，z-index 1250 低于 Dialog 1300） */
-.muyu-quote {
-    max-width: min(280px, calc(100vw - 32px));
-    padding: 10px 12px;
-    border-radius: 10px;
-    border: 1px solid var(--mui-palette-divider);
+/* ── 全局底部一言条：全模式共用（AppShell 布局流内，不遮挡内容）──────────
+   内容对齐各模式的 `--mode-max` / `--mode-gutter`（挂在 [data-mode] 上，继承得到）；
+   文字走 `text-secondary` token（已保证浅/深 ≥4.5:1），不再用低透明度灰。 */
+.quote-bar {
+    flex: none;
+    background: var(--mui-palette-background-paper);
+    border-top: 1px solid var(--mui-palette-divider);
 }
 
-.muyu-quote__text {
-    line-height: 1.55;
-    overflow-wrap: anywhere;
+.quote-bar__inner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    max-width: var(--mode-max, 100%);
+    min-width: 0;
+    min-height: 28px;
+    margin: 0 auto;
+    padding: 4px var(--mode-gutter, 12px);
 }
 
-.muyu-quote__source {
-    display: block;
-    margin-top: 4px;
-    text-align: right;
+.quote-bar__icon {
+    flex: none;
+    color: #b45309;
+}
+
+.dark .quote-bar__icon,
+[data-theme='dark'] .quote-bar__icon,
+.v-theme--dark .quote-bar__icon {
+    color: #fbbf24;
+}
+
+.quote-bar__text,
+.quote-bar__source {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--mui-palette-text-secondary);
+}
+
+.quote-bar__source {
+    max-width: 42%;
+}
+
+.quote-bar__refresh-wrap {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    margin-left: auto;
+}
+
+.quote-bar__refresh {
+    width: 24px;
+    height: 24px;
+    color: var(--mui-palette-text-secondary);
+}
+
+.quote-bar__refresh.is-loading {
+    pointer-events: none;
+    opacity: 0.7;
+}
+
+.quote-bar__refresh.is-loading .mdi {
+    animation: quote-bar-spin 0.8s linear infinite;
+}
+
+@keyframes quote-bar-spin {
+    to { transform: rotate(360deg); }
+}
+@media (max-width: 600px) {
+    .quote-bar__inner {
+        gap: 6px;
+        min-height: 26px;
+        padding-top: 3px;
+        padding-bottom: 3px;
+    }
+
+    .quote-bar__source {
+        display: none;
+    }
+
+    .quote-bar__text {
+        flex: 1 1 auto;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -998,6 +1066,10 @@
     .muyu-fx__merit {
         animation: none;
         opacity: 0;
+    }
+
+    .quote-bar__refresh.is-loading .mdi {
+        animation: none;
     }
 }
 

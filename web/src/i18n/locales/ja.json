@@ -67,6 +67,8 @@
   "rewardHint": "気楽に使ってください。\nこの無料ツールが役に立ったら、一杯の緑茶が最大の励みです 🍵",
   "muyu": "木魚を叩く",
   "muyuMerit": "功徳 +1",
+  "quoteBarLabel": "一言",
+  "quoteRefresh": "別の一言",
   "toggleDarkMode": "ダークモード切替",
   "switchToLight": "ライトモードに切り替え",
   "switchToDark": "ダークモードに切り替え",
