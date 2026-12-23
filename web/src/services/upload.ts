@@ -37,6 +37,9 @@ export async function postFile({ file, room, client = getClientId(), chunkSize, 
     const uuid = init.data?.result?.uuid;
     if (typeof uuid !== 'string' || !uuid) throw new Error('Missing upload UUID');
 
+    // WebKit 上分片已落盘、XHR 已收到 200，却可能一直停在 LOADING。
+    // 只切换分片的传输方式，仍由 axios 处理房间鉴权、超时和错误。
+    const useFetch = navigator.vendor === 'Apple Computer, Inc.';
     let reported = 0;
     const report = (bytes: number) => {
         if (bytes <= reported) return;
@@ -45,7 +48,7 @@ export async function postFile({ file, room, client = getClientId(), chunkSize, 
     };
     for (let start = 0; start < file.size; start += chunkSize) {
         const end = Math.min(start + chunkSize, file.size);
-        // 避开 Safari 直接用文件切片作 XHR 请求体时的卡顿。每次只读当前分片。
+        // 每次只读当前分片，避免直接发送依赖原文件的 Blob 切片。
         const bytes = await file.slice(start, end).arrayBuffer();
         if (bytes.byteLength !== end - start) throw new Error('Incomplete file read');
         // 服务端按到达顺序追加，超时后重发同一片可能写入两次。
@@ -53,9 +56,10 @@ export async function postFile({ file, room, client = getClientId(), chunkSize, 
             headers: { 'Content-Type': 'application/octet-stream' },
             params: writeParams(room, client),
             timeout: CHUNK_TIMEOUT_MS,
-            onUploadProgress: ({ loaded }) => report(Math.min(start + loaded, end)),
+            adapter: useFetch ? 'fetch' : undefined,
+            onUploadProgress: useFetch ? undefined : ({ loaded }) => report(Math.min(start + loaded, end)),
         });
-        // Safari 可能漏发 progress；收到响应就能确定这一片已写完。
+        // Fetch 不依赖上传事件；收到响应就能确定这一片已写完。
         report(end);
     }
     await axios.post(`upload/finish/${uuid}`, null, {

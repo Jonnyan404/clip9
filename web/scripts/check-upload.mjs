@@ -53,6 +53,26 @@ assert.equal(requests.length, 1);
 assert.equal(requests[0].url, 'upload');
 assert.equal(requests[0].data.get('file').name, file.name);
 
+// WebKit 的分片必须真的走 Fetch，即使 XHR 完全不回调也能收尾。
+Object.defineProperty(navigator, 'vendor', { configurable: true, value: 'Apple Computer, Inc.' });
+axios.defaults.baseURL = 'https://clip9.test/';
+const parts = [];
+axios.defaults.env.fetch = async (request) => {
+    const url = new URL(request.url);
+    assert.equal(url.pathname, '/upload/chunk/id');
+    assert.equal(url.searchParams.get('room'), options.room);
+    assert.equal(url.searchParams.get('client'), options.client);
+    parts.push(await request.text());
+    return new Response('{}');
+};
+requests.length = 0;
+progress.length = 0;
+await postFile(options);
+assert.deepEqual(parts, ['abcd', 'efgh', 'ij']);
+assert.deepEqual(progress, [4, 8, 10]);
+assert.deepEqual(requests.map((r) => r.url), ['upload/chunk', 'upload/finish/id']);
+delete navigator.vendor;
+
 // 分片是追加写，不能在超时后重试同一片，也不能继续收尾。
 const calls = [];
 axios.defaults.adapter = async ({ url }) => {
