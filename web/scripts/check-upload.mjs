@@ -29,7 +29,8 @@ axios.defaults.adapter = async (req) => {
     requests.push(req);
     assert.equal(req.params.get('room'), options.room);
     assert.equal(req.params.get('client'), options.client);
-    if (req.url !== 'upload') assert.ok(req.timeout > 0);
+    // 每次请求（含整份上传）都必须带超时，不能无限锁住发送按钮。
+    assert.ok(req.timeout > 0);
     return { data: { result: { uuid: 'id' } }, status: 200, config: req };
 };
 
@@ -48,10 +49,15 @@ requests[1].onUploadProgress({ loaded: 3 });
 assert.deepEqual(progress, [4, 8, 10]);
 
 requests.length = 0;
+progress.length = 0;
 await postFile({ ...options, chunkSize: 11 });
 assert.equal(requests.length, 1);
 assert.equal(requests[0].url, 'upload');
 assert.equal(requests[0].data.get('file').name, file.name);
+assert.deepEqual(progress, [10]);
+// 整份上传完成后迟到的进度事件也不能让进度回退。
+requests[0].onUploadProgress({ loaded: 3 });
+assert.deepEqual(progress, [10]);
 
 // WebKit 的分片必须真的走 Fetch，即使 XHR 完全不回调也能收尾。
 Object.defineProperty(navigator, 'vendor', { configurable: true, value: 'Apple Computer, Inc.' });
