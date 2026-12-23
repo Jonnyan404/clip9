@@ -76,6 +76,7 @@ const STEPS = [
   // 界面语义自检也跟着搬到 `web/scripts/`（2026-10-05）：原来那份跑在 web-vue3 上，
   // 既依赖 `web-vue3/node_modules`（CI 上没有），盯的又是不再发货的源码。
   { job: 'frontend', cwd: 'web', cmd: 'node scripts/check-display-semantics.mjs' },
+  { job: 'frontend', cwd: 'web', cmd: 'node scripts/check-upload.mjs' },
   // ⚠️ 白板的布局映射器是纯数字逻辑，摆错了不报错、只会在画布上叠在一起 ——
   // 而那看起来像「用户自己拖的」。判据在 `web/scripts/check-whiteboard-plan.mjs`。
   { job: 'frontend', cwd: 'web', cmd: 'node scripts/check-whiteboard-plan.mjs' },

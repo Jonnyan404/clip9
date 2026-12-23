@@ -68,6 +68,10 @@ jobs:
         working-directory: web
         run: node scripts/check-display-semantics.mjs
 
+      - name: 分片上传自检
+        working-directory: web
+        run: node scripts/check-upload.mjs
+
       # ⚠️★ 白板的布局映射器（`web/src/lib/whiteboard/markdown-plan.ts`）是**纯数字**逻辑：
       # 摆错了不会报错，只会让两个块叠在一起、或子树被摆到屏幕外 —— 而那在浏览器里
       # **看起来就像「用户自己拖的」**，没人会当成 bug 报上来。

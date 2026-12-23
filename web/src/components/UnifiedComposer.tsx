@@ -4,7 +4,6 @@ import { flushSync } from 'react-dom';
 import {
     Box, Button, Chip, Dialog, DialogContent, DialogTitle, IconButton, Slider, Stack, TextField, Tooltip, Typography, useMediaQuery,
 } from '@mui/material';
-import axios from 'axios';
 import { useColorScheme } from '@mui/material/styles';
 import { FULLSCREEN_OPACITY_MAX, FULLSCREEN_OPACITY_MIN, selectUseDark, useAppStore } from '@/stores/appStore';
 import { useWebSocketStore } from '@/stores/wsStore';
@@ -12,7 +11,7 @@ import { toast } from '@/stores/toastStore';
 import { useDisplaySettings } from '@/hooks/useDisplaySettings';
 import { errorMessage, mergeSelectedFiles, pinComposerCaret, prettyFileSize } from '@/lib/util';
 import { postText } from '@/services/send';
-import { writeParams } from '@/services/http';
+import { postFile } from '@/services/upload';
 import { SLASH_TEMPLATES, resolveSlashText, slashMenuShouldOpen, slashMenuShouldStay, slashPendingAt, stripTrailingSlash } from '@/lib/slash-template.js';
 import { runActionById } from '@/lib/actions/index.js';
 import { ComposerSlashMenu, type SlashTemplate } from '@/components/ComposerSlashMenu';
@@ -165,33 +164,12 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
         const room = useWebSocketStore.getState().room;
         setUploadedSizes(Array(files.length).fill(0));
         setProgress(true);
-        await Promise.all(files.map(async (file, index) => {
-            if (file.size < chunkSize) {
-                const formData = new FormData();
-                formData.set('file', file);
-                await axios.postForm('upload', formData, {
-                    params: writeParams(room),
-                    onUploadProgress: (e) => setUploadedSizes((prev) => prev.map((v, i) => (i === index ? e.loaded : v))),
-                });
-                return;
-            }
-            const response = await axios.post('upload/chunk', file.name, {
-                headers: { 'Content-Type': 'text/plain' },
-                params: writeParams(room),
-            });
-            const uuid = response.data.result.uuid;
-            let uploaded = 0;
-            while (uploaded < file.size) {
-                const chunk = file.slice(uploaded, uploaded + chunkSize);
-                await axios.post(`upload/chunk/${uuid}`, chunk, {
-                    headers: { 'Content-Type': 'application/octet-stream' },
-                    params: writeParams(room),
-                    onUploadProgress: (e) => setUploadedSizes((prev) => prev.map((v, i) => (i === index ? uploaded + e.loaded : v))),
-                });
-                uploaded += chunkSize;
-            }
-            await axios.post(`upload/finish/${uuid}`, null, { params: writeParams(room) });
-        }));
+        await Promise.all(files.map((file, index) => postFile({
+            file,
+            room,
+            chunkSize,
+            onProgress: (bytes) => setUploadedSizes((prev) => prev.map((v, i) => (i === index ? bytes : v))),
+        })));
         useAppStore.setState({ send: { ...useAppStore.getState().send, files: [] } });
     };
 

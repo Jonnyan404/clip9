@@ -1,0 +1,65 @@
+import axios from 'axios';
+import { getClientId } from '@/lib/util';
+import { writeParams } from './http';
+
+interface PostFileOptions {
+    file: File;
+    room: string;
+    client?: string;
+    chunkSize: number;
+    onProgress: (bytes: number) => void;
+}
+
+// 每次请求独立计时，避免某一片没有响应时一直锁住发送按钮。
+const CHUNK_TIMEOUT_MS = 5 * 60 * 1000;
+
+/** 标准和便签输入区共用。不同文件可以并发，同一文件的分片只能顺序追加。 */
+export async function postFile({ file, room, client = getClientId(), chunkSize, onProgress }: PostFileOptions) {
+    if (!Number.isSafeInteger(chunkSize) || chunkSize <= 0) {
+        throw new RangeError('Invalid upload chunk size');
+    }
+    if (file.size < chunkSize) {
+        const formData = new FormData();
+        formData.set('file', file);
+        await axios.postForm('upload', formData, {
+            params: writeParams(room, client),
+            onUploadProgress: ({ loaded }) => onProgress(Math.min(loaded, file.size)),
+        });
+        onProgress(file.size);
+        return;
+    }
+
+    const init = await axios.post('upload/chunk', file.name, {
+        headers: { 'Content-Type': 'text/plain' },
+        params: writeParams(room, client),
+        timeout: CHUNK_TIMEOUT_MS,
+    });
+    const uuid = init.data?.result?.uuid;
+    if (typeof uuid !== 'string' || !uuid) throw new Error('Missing upload UUID');
+
+    let reported = 0;
+    const report = (bytes: number) => {
+        if (bytes <= reported) return;
+        reported = bytes;
+        onProgress(bytes);
+    };
+    for (let start = 0; start < file.size; start += chunkSize) {
+        const end = Math.min(start + chunkSize, file.size);
+        // 避开 Safari 直接用文件切片作 XHR 请求体时的卡顿。每次只读当前分片。
+        const bytes = await file.slice(start, end).arrayBuffer();
+        if (bytes.byteLength !== end - start) throw new Error('Incomplete file read');
+        // 服务端按到达顺序追加，超时后重发同一片可能写入两次。
+        await axios.post(`upload/chunk/${uuid}`, bytes, {
+            headers: { 'Content-Type': 'application/octet-stream' },
+            params: writeParams(room, client),
+            timeout: CHUNK_TIMEOUT_MS,
+            onUploadProgress: ({ loaded }) => report(Math.min(start + loaded, end)),
+        });
+        // Safari 可能漏发 progress；收到响应就能确定这一片已写完。
+        report(end);
+    }
+    await axios.post(`upload/finish/${uuid}`, null, {
+        params: writeParams(room, client),
+        timeout: CHUNK_TIMEOUT_MS,
+    });
+}
