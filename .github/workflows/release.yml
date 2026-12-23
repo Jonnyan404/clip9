@@ -473,7 +473,12 @@ jobs:
   macos:
     # ⚠️ 同 `linux`：产物名里带版本号，所以要 tag。
     needs: [info, web-assets]
-    runs-on: macos-latest
+    # ⚠️★ 2026-12-23：`macos-latest` 现在是 arm64 小规格（3 核 / 7GB）runner，容量紧张 ——
+    #    桌面端 aarch64 那格连续两次排队 15 分钟没被分配、被 GitHub 取消
+    #    （"not acquired by Runner ... Due to capacity constraints ... macOS arm64"）。
+    #    钉到明确版本的 Intel runner（`macos-15-intel`，4 核 / 16GB），
+    #    aarch64 用 `rustup target add` 交叉编译（Xcode clang 同时支持两个架构）。
+    runs-on: macos-15-intel
     strategy:
       fail-fast: false
       matrix:
@@ -666,11 +671,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          # ⚠️ 同上：不用 `macos-latest`（arm64 容量排队，曾被 15 分钟取消）；Intel runner 上
+          #    x86_64 原生编、aarch64 交叉编（`rustup target add` 那步会装目标）。
+          - os: macos-15-intel
             target: aarch64-apple-darwin
             label: macos-aarch64
             bundles: app,dmg
-          - os: macos-latest
+          - os: macos-15-intel
             target: x86_64-apple-darwin
             label: macos-x86_64
             bundles: app,dmg
