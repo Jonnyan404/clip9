@@ -81,7 +81,7 @@ export function PageQrDialog({ open, onClose }: { open: boolean; onClose: () => 
                     <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{roomName}</span>
                     <Tooltip title={t('copyRoomName')}>
                         <IconButton size="small" aria-label={t('copyRoomName')} onClick={copyRoomName} sx={{ flex: 'none', p: 0.5, width: 26, height: 26 }}>
-                            <MdiIcon name="mdi-content-copy" size={16} />
+                            <MdiIcon name="mdi-content-paste" size={16} />
                         </IconButton>
                     </Tooltip>
                 </Box>

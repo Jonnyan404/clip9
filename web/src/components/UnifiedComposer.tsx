@@ -70,16 +70,6 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
     const sendShortcutLabel = t('sendShortcutTip', { keys: isMac ? '⌘+Enter' : 'Ctrl+Enter' });
     const textareaPlaceholder = `${t('composerSlashHint')} ${sendShortcutLabel}`;
 
-    // ── 空态收起 ────────────────────────────────────────────────────────────
-    // 没在输入、没文字、没文件、没在上传 → 整块收成**一条单行**（[➕] 输入框 [发送]），
-    // 点一下输入框就展开成完整形态（限额行 / 已选文件 / 页脚图标）。
-    // ⚠️★ 判据里**必须有 `focused`**：只看「有没有文字」的话，点了输入框还没打字时
-    //    既看不到上限也看不到页脚图标，等于把「展开」这一步藏起来了。
-    // ⚠️ 只在 `composerText` 开着时收起 —— 关掉文字输入、只留 ➕ 上传时收成一条只剩 ➕ 的
-    //    窄条没有意义。
-    const [focused, setFocused] = useState(false);
-    const compact = display.composerText && !focused && !send.text && send.files.length === 0 && !progress && !slashMenu;
-
     const handleSelectFiles = useCallback((files: File[]) => {
         if (!files.length) return;
         if (files.some((file) => !file.size)) {
@@ -231,13 +221,7 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
     return (
         <>
             <Box
-                className={`unified-composer${compact ? ' is-compact' : ''}`}
-                onClick={(e) => {
-                    // 收起态整条都是「输入框的一部分」：点空白处也聚焦（点按钮不抢，交给按钮自己）。
-                    if (!compact) return;
-                    if ((e.target as HTMLElement).closest('button')) return;
-                    textareaRef.current?.focus();
-                }}
+                className="unified-composer"
                 onDragEnter={(e) => { e.preventDefault(); setDragover(true); }}
                 onDragOver={(e) => { e.preventDefault(); setDragover(true); }}
                 onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragover(false); }}
@@ -250,33 +234,44 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                 sx={{
                     // ⚠️★ 融入背景：不再是一块白底 + 边框，直接坐在页面底上。
                     //    边框只在**拖拽进来**时出现（那是唯一需要「整块高亮」的时刻）。
-                    //    内部的 TextField 自带下划线/边框，所以输入区仍然看得出来在哪。
+                    //    输入框的边框画在**输入行**那一层（把 ➕ 一起包进去，见下）。
                     border: 1,
                     borderColor: dragover ? 'primary.main' : 'transparent',
                     borderRadius: 4,
-                    // 收起态是**横排**（输入框 + 右侧按钮）且上下各留 4px 就够；展开态才是竖排。
-                    p: compact ? 0.5 : { xs: 0.5, md: 1.5 },
+                    p: { xs: 0.5, md: 1.5 },
                     display: 'flex',
-                    flexDirection: compact ? 'row' : 'column',
-                    alignItems: compact ? 'center' : 'stretch',
-                    gap: compact ? 1 : 0,
+                    flexDirection: 'column',
                     bgcolor: 'transparent',
                 }}
             >
                 {display.composerText && (
-                    <Box sx={{ order: 1, ...(compact ? { flex: 1, minWidth: 0 } : {}) }}>
+                    <Box sx={{ order: 1 }}>
                         {slashMenu && <ComposerSlashMenu items={SLASH_TEMPLATES as SlashTemplate[]} onPick={(item) => void insertSlashTemplate(item)} />}
-                        {/* 输入行：➕ 在输入框**左边**（与时间流模式同一个排布）。
-                            ⚠️ ➕ 在收起态也在 —— 它是**唯一**的上传入口（原来的虚线上传框已删）。 */}
-                        <Box sx={{ display: 'flex', alignItems: compact ? 'center' : 'flex-start', gap: 1 }}>
+                        {/* 输入行：**边框把 ➕ 和输入框一起包住**（时间线模式也是同一个观感）——
+                            TextField 改成 standard 并去掉下划线，边框统一画在这一层。
+                            ⚠️ 聚焦时边框变主色，对应原来 outlined 输入框的聚焦态。 */}
+                        <Box
+                            className="unified-composer__field"
+                            sx={{
+                                display: 'flex',
+                                alignItems: 'flex-start',
+                                gap: 0.5,
+                                border: 1,
+                                borderColor: 'divider',
+                                borderRadius: 3,
+                                pl: 0.5,
+                                pr: 1,
+                                py: 0.5,
+                                '&:focus-within': { borderColor: 'primary.main' },
+                            }}
+                        >
                             {display.composerUpload && (
                                 <Tooltip title={t(mobile ? 'addFilesShort' : 'addFiles', { keys: pasteKey })}>
                                     <IconButton
                                         size="small"
                                         aria-label={t('addFilesShort')}
-                                        // 与输入框第一行对齐（展开态输入框有 16.5px 上内边距）
-                                        sx={{ mt: compact ? 0 : 1.5, flex: 'none' }}
-                                        // ⚠️ 不抢焦点：否则先 blur → 收起态把输入框重排 → click 可能落空
+                                        sx={{ flex: 'none' }}
+                                        // ⚠️ 不抢焦点（与页脚按钮同理）
                                         onMouseDown={(e) => e.preventDefault()}
                                         onClick={() => selectFileRef.current?.click()}
                                     >
@@ -288,38 +283,36 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                                 `/` 模板菜单（`ComposerSlashMenu`）是普通流式元素，插在输入行**上面** ——
                                 菜单一出现 Box 顶部就变成了菜单，`top: 4` 的按钮于是跑上去跟模板挤成一行
                                 （2026-10-30 用户报的「模板显示时按钮跟模板一行了」）。
-                                锚在这一层之后，菜单显不显示它都贴着输入框右上角。
-                                ⚠️ 收起态**不渲染**它：56px 高的单行里它会压在占位文字上。 */}
+                                锚在这一层之后，菜单显不显示它都贴着输入框右上角。 */}
                             <Box sx={{ position: 'relative', flex: 1, minWidth: 0 }}>
-                                {!compact && (
-                                    <Tooltip title={t('fullscreenEdit')}>
-                                        {/* ⚠️ 按钮自己吃掉 mousedown 的默认行为（不抢输入框焦点）——
-                                            否则点它先 blur → 收起态把这块卸载 → click 落空，全屏窗打不开。 */}
-                                        <IconButton
-                                            size="small"
-                                            aria-label={t('fullscreenEdit')}
-                                            sx={{ position: 'absolute', top: 4, right: 4, zIndex: 1 }}
-                                            onMouseDown={(e) => e.preventDefault()}
-                                            onClick={() => setTextFullscreen(true)}
-                                        >
-                                            <MdiIcon name="mdi-fullscreen" size={18} />
-                                        </IconButton>
-                                    </Tooltip>
-                                )}
+                                <Tooltip title={t('fullscreenEdit')}>
+                                    {/* ⚠️ 按钮自己吃掉 mousedown 的默认行为（不抢输入框焦点） */}
+                                    <IconButton
+                                        size="small"
+                                        aria-label={t('fullscreenEdit')}
+                                        sx={{ position: 'absolute', top: 0, right: 0, zIndex: 1 }}
+                                        onMouseDown={(e) => e.preventDefault()}
+                                        onClick={() => setTextFullscreen(true)}
+                                    >
+                                        <MdiIcon name="mdi-fullscreen" size={18} />
+                                    </IconButton>
+                                </Tooltip>
                                 <TextField
                                     inputRef={textareaRef}
                                     fullWidth
                                     multiline
+                                    variant="standard"
+                                    InputProps={{ disableUnderline: true }}
                                     minRows={1}
-                                    maxRows={compact ? 1 : 4}
+                                    maxRows={4}
+                                    // 右上角给全屏按钮让位，文字不要压到它下面
+                                    sx={{ '& .MuiInputBase-inputMultiline': { pr: 4 } }}
                                     value={send.text}
                                     placeholder={textareaPlaceholder}
                                     onChange={(e) => useAppStore.setState({ send: { ...useAppStore.getState().send, text: e.target.value } })}
                                     onKeyDown={onKeyDown}
                                     onInput={onTextareaInput}
                                     onCompositionEnd={onTextareaInput}
-                                    onFocus={() => setFocused(true)}
-                                    onBlur={() => setFocused(false)}
                                 />
                             </Box>
                         </Box>
@@ -366,61 +359,28 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                 )}
 
                 {/* ⚠️ 页脚是**三列 grid**（对应 Vue 的 `minmax(0,1fr) auto minmax(0,1fr)`）：
-                    第 1 列放限额文字（左对齐）、图标组占第 2 列 → 视觉居中、发送按钮占第 3 列 → 右对齐。
+                    图标组占第 2 列 → 视觉居中；发送按钮占第 3 列 → 右对齐。
                     ⚠️★ 第 3 列下限是 `max-content`（不是 0）：发送按钮被压窄时会把「发送」两字
-                    折成两行（实测 64×54，页脚撑到 63px）。固定成内容宽之后按钮不再变形，
-                    第 1 列拿剩下的空间，桌面端两列仍相等（图标依旧居中）。 */}
+                    折成两行（实测 64×54，页脚撑到 63px）。固定成内容宽之后按钮不再变形。 */}
                 {/* ⚠️★ 页脚必须显式 `order: 5`。上面那几块用了 `order` 1/2/3 排顺序，
                     而**没写 order 的元素默认是 0** —— 于是页脚会被排到它们**前面**（跑到输入区顶部）。
                     凡是同容器里有元素用了 order，其余元素都要显式给值。 */}
                 <Box
                     className="unified-composer__footer"
-                    // ⚠️ 页脚里所有按钮都**不抢输入框焦点**（不吃 mousedown 默认行为）：
-                    //    点了按钮先 blur → 收起态把这排按钮卸载 → click 落空，等于点了没反应。
+                    // ⚠️ 页脚里所有按钮都**不抢输入框焦点**（不吃 mousedown 默认行为）
                     onMouseDown={(e) => e.preventDefault()}
                     sx={{
                         order: 5,
-                        ...(compact
-                            ? {
-                                // 收起态：跟输入框同一行，只留发送按钮，没有分隔线也没有上边距。
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 0.5,
-                                flexShrink: 0,
-                            }
-                            : {
-                                display: 'grid',
-                                gridTemplateColumns: 'minmax(0, 1fr) auto minmax(max-content, 1fr)',
-                                alignItems: 'center',
-                                gap: { xs: 1, sm: 1.5 },
-                                pt: 1,
-                                borderTop: 1,
-                                borderColor: 'divider',
-                                mt: 1,
-                            }),
+                        display: 'grid',
+                        gridTemplateColumns: 'minmax(0, 1fr) auto minmax(max-content, 1fr)',
+                        alignItems: 'center',
+                        gap: { xs: 1, sm: 1.5 },
+                        pt: 1,
+                        borderTop: 1,
+                        borderColor: 'divider',
+                        mt: 1,
                     }}
                 >
-                    {/* 限额信息（原先是输入框下方单独一条 37px 的横线行，现并进图标这一行）。
-                        ⚠️ 窄屏只留「文本 2/4096」—— 文件上限只在选文件时才有意义（超了会 toast），
-                        而手机上一行放不下两段；宽度实在不够时省略号截断，不撑破布局。 */}
-                    {!compact && display.composerText && display.composerUpload && (
-                        <Box
-                            className="unified-composer__limits"
-                            sx={{ gridColumn: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12, lineHeight: 1.2, color: 'text.secondary' }}
-                        >
-                            {send.text.length > 0 && (
-                                <>
-                                    {t('composerTextLimit', { current: send.text.length, limit: config.text.limit })}
-                                    <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}> · </Box>
-                                </>
-                            )}
-                            <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-                                {t('fileSizeLimit', { limit: prettyFileSize(config.file.limit) })}
-                            </Box>
-                        </Box>
-                    )}
-                    {/* 收起态只留发送按钮（➕ 已经挪到输入框左边那一行）。 */}
-                    {!compact && (
                     <Stack className="unified-composer__footer-icons" direction="row" alignItems="center" justifyContent="center" spacing={{ xs: 0.25, sm: 0.5 }} sx={{ gridColumn: 2, minWidth: 0 }}>
                     {display.composerDevice && (
                         <Tooltip title={t('connectedTotal', { count: devices.length })}>
@@ -472,7 +432,6 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                         </Tooltip>
                     )}
                     </Stack>
-                    )}
                     {/* ⚠️ 发送按钮必须是**页脚 grid 的直接子项**（第 3 列、右对齐）——
                         之前它被写在了上面那个居中图标 Stack 的**内部**，于是 `gridColumn` 完全失效，
                         它被当成 flex 子项挤在图标排末尾（实测 centerPct 从 94% 变成 ~70%）。
@@ -486,12 +445,34 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                             onClick={sendAll}
                             startIcon={<MdiIcon name="mdi-send" size={16} />}
                             // ⚠️ `whiteSpace: nowrap` 不能省：窄屏被压窄时「发送」会折成两行（按钮变高、页脚跟着变高）。
-                            sx={{ whiteSpace: 'nowrap', ...(compact ? {} : { gridColumn: 3, justifySelf: 'end' }) }}
+                            sx={{ whiteSpace: 'nowrap', gridColumn: 3, justifySelf: 'end' }}
                         >
                             {t('send')}
                         </Button>
                     )}
                 </Box>
+
+                {/* 限额信息：照内容区条数 chip（`12/50`）的样子做 —— 居中的小胶囊，
+                    不再占页脚图标那一行。文本与文件两段按各自的开关取舍，都没有就不渲染。 */}
+                {(display.composerText || display.composerUpload) && (
+                    <Box sx={{ order: 6, display: 'flex', justifyContent: 'center', mt: 0.75 }}>
+                        <Chip
+                            size="small"
+                            className="timeline-count-chip"
+                            label={[
+                                display.composerText ? t('composerTextLimit', { current: send.text.length, limit: config.text.limit }) : '',
+                                display.composerUpload ? t('fileSizeLimit', { limit: prettyFileSize(config.file.limit) }) : '',
+                            ].filter(Boolean).join(' · ')}
+                            sx={{
+                                height: 22,
+                                bgcolor: 'background.default',
+                                border: '1px solid',
+                                borderColor: 'divider',
+                                '& .MuiChip-label': { px: 1, fontSize: 11 },
+                            }}
+                        />
+                    </Box>
+                )}
 
                 <input
                     ref={selectFileRef}
