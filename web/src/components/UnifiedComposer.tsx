@@ -226,6 +226,7 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
     const fileLimitLabel = display.composerUpload
         ? t('fileSizeLimit', { limit: prettyFileSize(config.file.limit).replace(/\s+/g, '') })
         : '';
+    const limitsLabel = [textLimitLabel, fileLimitLabel].filter(Boolean).join('·');
 
     const limitChipSx = {
         flex: 'none',
@@ -268,10 +269,9 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                         {/* 输入行：**边框把 ➕ 和输入框一起包住**（时间线模式也是同一个观感）——
                             TextField 改成 standard 并去掉下划线，边框统一画在这一层。
                             ⚠️ 聚焦时边框变主色，对应原来 outlined 输入框的聚焦态。 */}
-                        {/* 输入行：边框把 ➕ 和输入框一起包住；两枚限额 chip **横着压在输入框下边框的左右两侧**
-                            （左 `0/4096`、右 `256MB`，各半压着边框，距角 12px）。
-                            ⚠️ 手机上（xs）下方两角里面没有按钮（➕ 居中），贴角 12px 即可；
-                            桌面端单行输入框只有 42px 高，半压边框的 chip 会顶到 ➕ 和全屏按钮，所以 sm+ 让开 44px。
+                        {/* 输入行：边框把 ➕ 和输入框一起包住；限额 chip **一枚合并、贴在输入框左下角**（`0/4096·256MB`，半压着下边框）。
+                            位置试过：中上 / 中下 / 左下 / 页脚文字 / 左右竖排 / 上方左右两侧 / 下方左右两侧；
+                            左下合并是最安静的：一个锚点、不挨发送按钮、不挡 ➕（➕ 居中）。
                             位置试过：中上 / 左下 / 左右竖排 / 现在上方左右两侧。 */}
                         <Box
                             className="unified-composer__field"
@@ -291,20 +291,14 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                                 '&:focus-within': { borderColor: 'primary.main' },
                             }}
                         >
-                            {textLimitLabel && (
+                            {limitsLabel && (
                                 <Chip
                                     size="small"
-                                    className="unified-composer__limit-chip unified-composer__limit-chip--left"
-                                    label={textLimitLabel}
+                                    className="unified-composer__limit-chip"
+                                    label={limitsLabel}
+                                    // ⚠️ 左下角一枚合并 chip：手机贴角 12px；桌面单行框只有 42px 高，
+                                    //    半压边框的 chip 会顶到 ➕，所以 sm+ 内缩 44px。
                                     sx={{ ...limitChipSx, position: 'absolute', left: { xs: 12, sm: 44 }, bottom: 0, transform: 'translateY(50%)', zIndex: 2 }}
-                                />
-                            )}
-                            {fileLimitLabel && (
-                                <Chip
-                                    size="small"
-                                    className="unified-composer__limit-chip unified-composer__limit-chip--right"
-                                    label={fileLimitLabel}
-                                    sx={{ ...limitChipSx, position: 'absolute', right: { xs: 12, sm: 44 }, bottom: 0, transform: 'translateY(50%)', zIndex: 2 }}
                                 />
                             )}
                             {display.composerUpload && (
@@ -374,8 +368,8 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                                 <MdiIcon name="mdi-plus" size={20} />
                             </IconButton>
                         </Tooltip>
-                        {fileLimitLabel && (
-                            <Chip size="small" className="unified-composer__limit-chip" label={fileLimitLabel} sx={limitChipSx} />
+                        {limitsLabel && (
+                            <Chip size="small" className="unified-composer__limit-chip" label={limitsLabel} sx={limitChipSx} />
                         )}
                     </Box>
                 )}
