@@ -395,23 +395,8 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                     }}
                 >
                     <Stack className="unified-composer__footer-icons" direction="row" alignItems="center" justifyContent="center" spacing={{ xs: 0.25, sm: 0.5 }} sx={{ gridColumn: 2, minWidth: 0 }}>
-                    {display.composerDevice && (
-                        <Tooltip title={t('connectedTotal', { count: devices.length })}>
-                            {/* ⚠️ 窄屏只留图标：带数字的「1 / 0 / 0」宽 ~73px，手机上放不下
-                                （还要给限额文字和发送按钮让位）。点开仍是同一个设备列表弹窗。 */}
-                            {mobile ? (
-                                <IconButton size="small" aria-label={t('connectedTotal', { count: devices.length })} onClick={() => setDeviceDialog(true)}>
-                                    <MdiIcon name="mdi-laptop" size={18} />
-                                </IconButton>
-                            ) : (
-                                <Button className="unified-composer__device" size="small" sx={{ color: 'text.secondary' }} startIcon={<MdiIcon name="mdi-laptop" size={16} />} onClick={() => setDeviceDialog(true)}>
-                                    {deviceStats.desktop} / {deviceStats.mobile} / {deviceStats.other}
-                                </Button>
-                            )}
-                        </Tooltip>
-                    )}
                     {/* 限额：点图标看完整说明（文本上限 / 文件上限），输入文字时在旁边显示剩余字符数。
-                        ⚠️ 图标放在设备数旁边 —— 页脚这排本来就是「点开看详情」的语法（设备/颜色/快捷键）。 */}
+                        ⚠️ 放在这排图标的**第一个**（2026-12-26 用户要求）；它和后面的设备/颜色/快捷键是同一套「点开看详情」的语法。 */}
                     {limitsEnabled && (
                         <Tooltip title={t('composerLimitsTitle')}>
                             <IconButton
@@ -430,6 +415,21 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                                     <MdiIcon name="mdi-information-outline" size={18} />
                                 )}
                             </IconButton>
+                        </Tooltip>
+                    )}
+                    {display.composerDevice && (
+                        <Tooltip title={t('connectedTotal', { count: devices.length })}>
+                            {/* ⚠️ 窄屏只留图标：带数字的「1 / 0 / 0」宽 ~73px，手机上放不下
+                                （还要给限额文字和发送按钮让位）。点开仍是同一个设备列表弹窗。 */}
+                            {mobile ? (
+                                <IconButton size="small" aria-label={t('connectedTotal', { count: devices.length })} onClick={() => setDeviceDialog(true)}>
+                                    <MdiIcon name="mdi-laptop" size={18} />
+                                </IconButton>
+                            ) : (
+                                <Button className="unified-composer__device" size="small" sx={{ color: 'text.secondary' }} startIcon={<MdiIcon name="mdi-laptop" size={16} />} onClick={() => setDeviceDialog(true)}>
+                                    {deviceStats.desktop} / {deviceStats.mobile} / {deviceStats.other}
+                                </Button>
+                            )}
                         </Tooltip>
                     )}
                     {/* ⚠️ 原「赞赏支持」金色闪动图标已换成木鱼（赞赏入口只剩「设置 → 关于」）：
