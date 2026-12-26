@@ -218,6 +218,29 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
         return t('otherDevice');
     };
 
+    // 限额信息（文本 x/4096 · 文件 N MB）：按各自开关取舍，都没有就不渲染。
+    const limitsLabel = [
+        display.composerText ? t('composerTextLimit', { current: send.text.length, limit: config.text.limit }) : '',
+        display.composerUpload ? t('fileSizeLimit', { limit: prettyFileSize(config.file.limit) }) : '',
+    ].filter(Boolean).join(' · ');
+
+    // 照内容区条数 chip（`12/50`）的样子：**嵌在输入框下边框上**（半压着边框），不另占一行。
+    // 底色用页面色，把边框「挖」出一个口子 —— 与列表那枚同一个做法。
+    const limitsChip = limitsLabel ? (
+        <Chip
+            size="small"
+            className="timeline-count-chip"
+            label={limitsLabel}
+            sx={{
+                height: 22,
+                bgcolor: 'background.default',
+                border: '1px solid',
+                borderColor: 'divider',
+                '& .MuiChip-label': { px: 1, fontSize: 11 },
+            }}
+        />
+    ) : null;
+
     return (
         <>
             <Box
@@ -253,6 +276,7 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                         <Box
                             className="unified-composer__field"
                             sx={{
+                                position: 'relative',
                                 display: 'flex',
                                 alignItems: 'flex-start',
                                 gap: 0.5,
@@ -315,6 +339,11 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                                     onCompositionEnd={onTextareaInput}
                                 />
                             </Box>
+                            {limitsChip && (
+                                <Box sx={{ position: 'absolute', left: '50%', bottom: 0, transform: 'translate(-50%, 50%)', zIndex: 2, display: 'flex' }}>
+                                    {limitsChip}
+                                </Box>
+                            )}
                         </Box>
                     </Box>
                 )}
@@ -375,9 +404,8 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                         gridTemplateColumns: 'minmax(0, 1fr) auto minmax(max-content, 1fr)',
                         alignItems: 'center',
                         gap: { xs: 1, sm: 1.5 },
+                        // ⚠️ 没有上分隔线了：限额 chip 半压在输入框下边框上，再画一条线会从它身上穿过去。
                         pt: 1,
-                        borderTop: 1,
-                        borderColor: 'divider',
                         mt: 1,
                     }}
                 >
@@ -452,26 +480,9 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                     )}
                 </Box>
 
-                {/* 限额信息：照内容区条数 chip（`12/50`）的样子做 —— 居中的小胶囊，
-                    不再占页脚图标那一行。文本与文件两段按各自的开关取舍，都没有就不渲染。 */}
-                {(display.composerText || display.composerUpload) && (
-                    <Box sx={{ order: 6, display: 'flex', justifyContent: 'center', mt: 0.75 }}>
-                        <Chip
-                            size="small"
-                            className="timeline-count-chip"
-                            label={[
-                                display.composerText ? t('composerTextLimit', { current: send.text.length, limit: config.text.limit }) : '',
-                                display.composerUpload ? t('fileSizeLimit', { limit: prettyFileSize(config.file.limit) }) : '',
-                            ].filter(Boolean).join(' · ')}
-                            sx={{
-                                height: 22,
-                                bgcolor: 'background.default',
-                                border: '1px solid',
-                                borderColor: 'divider',
-                                '& .MuiChip-label': { px: 1, fontSize: 11 },
-                            }}
-                        />
-                    </Box>
+                {/* 只有上传（没有文本框）时没有边框可嵌，限额 chip 退化为普通居中一行。 */}
+                {!display.composerText && limitsChip && (
+                    <Box sx={{ order: 6, display: 'flex', justifyContent: 'center', mt: 1 }}>{limitsChip}</Box>
                 )}
 
                 <input
