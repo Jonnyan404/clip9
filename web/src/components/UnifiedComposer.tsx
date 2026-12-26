@@ -268,10 +268,10 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                         {/* 输入行：**边框把 ➕ 和输入框一起包住**（时间线模式也是同一个观感）——
                             TextField 改成 standard 并去掉下划线，边框统一画在这一层。
                             ⚠️ 聚焦时边框变主色，对应原来 outlined 输入框的聚焦态。 */}
-                        {/* 输入行：边框把 ➕ 和输入框一起包住；两枚限额 chip **旋转 90° 竖着贴在左右边框上**
-                            （中心正好落在边框线上，各占一半内一半外；左 `0/4096` 逆时针、右 `256MB` 顺时针）。
-                            ⚠️ 竖排的 chip 高度 = 文案宽度 + 内边距，比单行输入框（40px）高，上下会各探出几像素 ——
-                            在桌面端靠输入区的 padding 兜着，不会盖到别的东西。 */}
+                        {/* 输入行：边框把 ➕ 和输入框一起包住；两枚限额 chip **横着压在输入框上边框的左右两侧**
+                            （左 `0/4096`、右 `256MB`，各半压着边框）。
+                            ⚠️ 左右各让开 44px：左上角里面是 ➕、右上角里面是全屏按钮，贴角会把它们压住。
+                            位置试过：中上 / 左下 / 左右竖排 / 现在上方左右两侧。 */}
                         <Box
                             className="unified-composer__field"
                             sx={{
@@ -295,7 +295,7 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                                     size="small"
                                     className="unified-composer__limit-chip unified-composer__limit-chip--left"
                                     label={textLimitLabel}
-                                    sx={{ ...limitChipSx, position: 'absolute', left: 0, top: '50%', transform: 'translate(-50%, -50%) rotate(-90deg)', zIndex: 2 }}
+                                    sx={{ ...limitChipSx, position: 'absolute', left: 44, top: 0, transform: 'translateY(-50%)', zIndex: 2 }}
                                 />
                             )}
                             {fileLimitLabel && (
@@ -303,7 +303,7 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                                     size="small"
                                     className="unified-composer__limit-chip unified-composer__limit-chip--right"
                                     label={fileLimitLabel}
-                                    sx={{ ...limitChipSx, position: 'absolute', right: 0, top: '50%', transform: 'translate(50%, -50%) rotate(90deg)', zIndex: 2 }}
+                                    sx={{ ...limitChipSx, position: 'absolute', right: 44, top: 0, transform: 'translateY(-50%)', zIndex: 2 }}
                                 />
                             )}
                             {display.composerUpload && (
