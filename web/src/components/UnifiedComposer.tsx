@@ -277,7 +277,9 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                             sx={{
                                 position: 'relative',
                                 display: 'flex',
-                                alignItems: 'flex-start',
+                                // ⚠️ 必须**垂直居中**（不是 flex-start）：输入框自动增长到 2–4 行时，
+                                //    ➕ 要跟着在左边居中；按钮本体跟着居中，点击热区才和看到的位置一致。
+                                alignItems: 'center',
                                 gap: 0.5,
                                 border: 1,
                                 borderColor: 'divider',
