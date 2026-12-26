@@ -218,28 +218,14 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
         return t('otherDevice');
     };
 
-    // 限额信息（文本 x/4096 · 文件 N MB）：按各自开关取舍，都没有就不渲染。
+    // 限额信息：**纯数字、无文字**（`0/4096·256MB`），放进页脚第 1 列（图标行左侧）——
+    // 带「文本 / 文件」字样时 390 宽放不下，去掉文字后 73px，360 宽（可用 81px）也能放下。
+    // ⚠️ 文件大小去掉 `256 MB` 中间的空格：带空格是 83px，360 宽差 2px 放不下。
+    // 按各自开关取舍，都没有就不渲染。
     const limitsLabel = [
         display.composerText ? t('composerTextLimit', { current: send.text.length, limit: config.text.limit }) : '',
-        display.composerUpload ? t('fileSizeLimit', { limit: prettyFileSize(config.file.limit) }) : '',
-    ].filter(Boolean).join(' · ');
-
-    // 照内容区条数 chip（`12/50`）的样子：**嵌在输入框下边框上**（半压着边框），不另占一行。
-    // 底色用页面色，把边框「挖」出一个口子 —— 与列表那枚同一个做法。
-    const limitsChip = limitsLabel ? (
-        <Chip
-            size="small"
-            className="timeline-count-chip"
-            label={limitsLabel}
-            sx={{
-                height: 22,
-                bgcolor: 'background.default',
-                border: '1px solid',
-                borderColor: 'divider',
-                '& .MuiChip-label': { px: 1, fontSize: 11 },
-            }}
-        />
-    ) : null;
+        display.composerUpload ? t('fileSizeLimit', { limit: prettyFileSize(config.file.limit).replace(/\s+/g, '') }) : '',
+    ].filter(Boolean).join('·');
 
     return (
         <>
@@ -339,13 +325,6 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                                     onCompositionEnd={onTextareaInput}
                                 />
                             </Box>
-                            {limitsChip && (
-                                // 位置试过左下 / 中上，当前是**中上**（半压在输入框上边框正中）。
-                                // 左上撞 ➕、右上撞全屏按钮、右下像发送按钮的附注、中下夹在输入框与居中图标组之间。
-                                <Box sx={{ position: 'absolute', left: '50%', top: 0, transform: 'translate(-50%, -50%)', zIndex: 2, display: 'flex' }}>
-                                    {limitsChip}
-                                </Box>
-                            )}
                         </Box>
                     </Box>
                 )}
@@ -406,11 +385,22 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                         gridTemplateColumns: 'minmax(0, 1fr) auto minmax(max-content, 1fr)',
                         alignItems: 'center',
                         gap: { xs: 1, sm: 1.5 },
-                        // ⚠️ 没有上分隔线了：限额 chip 半压在输入框下边框上，再画一条线会从它身上穿过去。
+                        // ⚠️ 没有上分隔线：限额文字就住在第 1 列（图标行左侧），画线只会把它切开。
                         pt: 1,
                         mt: 1,
                     }}
                 >
+                    {/* 限额：**纯数字纯文字**（`0/4096·256MB`），无边框无内边距，11px ——
+                        带「文本 / 文件」字样 134px 放不下，纯数字 73px，360 宽（可用 81px）刚好。
+                        ⚠️ 窄屏放不下时省略号截断（320 宽只剩 41px），不要换行撑高页脚。 */}
+                    {limitsLabel && (
+                        <Box
+                            className="unified-composer__limits"
+                            sx={{ gridColumn: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11, lineHeight: 1.2, color: 'text.secondary' }}
+                        >
+                            {limitsLabel}
+                        </Box>
+                    )}
                     <Stack className="unified-composer__footer-icons" direction="row" alignItems="center" justifyContent="center" spacing={{ xs: 0.25, sm: 0.5 }} sx={{ gridColumn: 2, minWidth: 0 }}>
                     {display.composerDevice && (
                         <Tooltip title={t('connectedTotal', { count: devices.length })}>
@@ -481,11 +471,6 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                         </Button>
                     )}
                 </Box>
-
-                {/* 只有上传（没有文本框）时没有边框可嵌，限额 chip 退化为普通居中一行。 */}
-                {!display.composerText && limitsChip && (
-                    <Box sx={{ order: 6, display: 'flex', justifyContent: 'center', mt: 1 }}>{limitsChip}</Box>
-                )}
 
                 <input
                     ref={selectFileRef}
