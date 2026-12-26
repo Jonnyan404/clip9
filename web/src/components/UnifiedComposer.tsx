@@ -269,9 +269,8 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                         {/* 输入行：**边框把 ➕ 和输入框一起包住**（时间线模式也是同一个观感）——
                             TextField 改成 standard 并去掉下划线，边框统一画在这一层。
                             ⚠️ 聚焦时边框变主色，对应原来 outlined 输入框的聚焦态。 */}
-                        {/* 输入行：边框把 ➕ 和输入框一起包住；限额 chip **一枚合并、贴在输入框左下角**（`0/4096·256MB`，半压着下边框）。
-                            位置试过：中上 / 中下 / 左下 / 页脚文字 / 左右竖排 / 上方左右两侧 / 下方左右两侧；
-                            左下合并是最安静的：一个锚点、不挨发送按钮、不挡 ➕（➕ 居中）。
+                        {/* 输入行：边框把 ➕ 和输入框一起包住；两枚限额 chip **对称地压在输入框下边框、尽量靠中间**（整组居中）。
+                            位置试过：中上 / 中下 / 左下 / 页脚文字 / 左右竖排 / 上方左右两侧 / 下方左右两侧 / 左下合并。
                             位置试过：中上 / 左下 / 左右竖排 / 现在上方左右两侧。 */}
                         <Box
                             className="unified-composer__field"
@@ -291,15 +290,17 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                                 '&:focus-within': { borderColor: 'primary.main' },
                             }}
                         >
-                            {limitsLabel && (
-                                <Chip
-                                    size="small"
-                                    className="unified-composer__limit-chip"
-                                    label={limitsLabel}
-                                    // ⚠️ 左下角一枚合并 chip：手机贴角 12px；桌面单行框只有 42px 高，
-                                    //    半压边框的 chip 会顶到 ➕，所以 sm+ 内缩 44px。
-                                    sx={{ ...limitChipSx, position: 'absolute', left: { xs: 12, sm: 44 }, bottom: 0, transform: 'translateY(50%)', zIndex: 2 }}
-                                />
+                            {(textLimitLabel || fileLimitLabel) && (
+                                // ⚠️ 两枚 chip **对称**压在输入框下边框上、**尽量靠中间**：整组居中（left 50%），
+                                //    而不是分贴左右两角。下方是居中的图标组，垂直方向错开（chip 底比图标顶高 6px）。
+                                <Box sx={{ position: 'absolute', left: '50%', bottom: 0, transform: 'translate(-50%, 50%)', zIndex: 2, display: 'flex', gap: 0.5 }}>
+                                    {textLimitLabel && (
+                                        <Chip size="small" className="unified-composer__limit-chip unified-composer__limit-chip--left" label={textLimitLabel} sx={limitChipSx} />
+                                    )}
+                                    {fileLimitLabel && (
+                                        <Chip size="small" className="unified-composer__limit-chip unified-composer__limit-chip--right" label={fileLimitLabel} sx={limitChipSx} />
+                                    )}
+                                </Box>
                             )}
                             {display.composerUpload && (
                                 <Tooltip title={t(mobile ? 'addFilesShort' : 'addFiles', { keys: pasteKey })}>
@@ -414,9 +415,10 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                         gridTemplateColumns: 'minmax(0, 1fr) auto minmax(max-content, 1fr)',
                         alignItems: 'center',
                         gap: { xs: 1, sm: 1.5 },
-                        // ⚠️ 没有上分隔线：限额文字就住在第 1 列（图标行左侧），画线只会把它切开。
+                        // ⚠️ 没有上分隔线：限额 chip 压在输入框下边框上，再画一条线会从它身上穿过去。
+                        // mt 1.5（12px）：chip 半压边框后往下探 11px，留出 9px 才不贴着居中的图标行。
                         pt: 1,
-                        mt: 1,
+                        mt: 1.5,
                     }}
                 >
                     <Stack className="unified-composer__footer-icons" direction="row" alignItems="center" justifyContent="center" spacing={{ xs: 0.25, sm: 0.5 }} sx={{ gridColumn: 2, minWidth: 0 }}>
