@@ -340,7 +340,11 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                                 />
                             </Box>
                             {limitsChip && (
-                                <Box sx={{ position: 'absolute', left: '50%', bottom: 0, transform: 'translate(-50%, 50%)', zIndex: 2, display: 'flex' }}>
+                                // ⚠️ 放**左下**（2026-12-26 定）：半压在输入框下边框、贴左边 14px（避开 12px 圆角）。
+                                //    左上会撞 ➕、右上会撞全屏按钮、中上顶着顶栏的折叠小胶囊；
+                                //    右下在发送按钮正上方、像它的附注；中下夹在输入框与居中图标组之间，上下都挤。
+                                //    左下那块页脚是空的（图标居中、发送靠右），不会和任何东西抢位置。
+                                <Box sx={{ position: 'absolute', left: 14, bottom: 0, transform: 'translateY(50%)', zIndex: 2, display: 'flex' }}>
                                     {limitsChip}
                                 </Box>
                             )}
