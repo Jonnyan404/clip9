@@ -459,7 +459,7 @@ for (const name of ['revoke', 'update']) {
 }
 
 // ── K. 选文件是**追加**，不是替换（2026-10-26）────────────────────────────
-// ⚠️★ 两套发送区（标准 / 非标准）都必须走 `mergeSelectedFiles`。
+// ⚠️★ 发送区必须走 `mergeSelectedFiles`（2026-12-26 起四个模式共用 `UnifiedComposer` 一个实现）。
 //    原来的写法是 `setState({ send: { …, files } })` —— 整份**替换**。桌面上框选/拖一堆
 //    感觉不出来，但手机上的典型操作是「点添加 → 选一个 → 再点添加」，
 //    于是每加一个都把前面选的清空，最后只剩最后一个发出去
@@ -467,8 +467,7 @@ for (const name of ['revoke', 'update']) {
 //    ⚠️ 这条**不会**在构建期报错：替换也是合法代码，页面照常能发、照常提示成功。
 {
     const composers = [
-        ['src/components/UnifiedComposer.tsx', '标准模式'],
-        ['src/components/sticky/StickyComposer.tsx', '非标准模式'],
+        ['src/components/UnifiedComposer.tsx', '发送区（四个模式共用）'],
     ];
     for (const [file, label] of composers) {
         const source = readFileSync(join(WEB, file), 'utf8');

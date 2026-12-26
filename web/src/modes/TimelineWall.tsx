@@ -4,7 +4,7 @@ import { Box, Button, Chip } from '@mui/material';
 import { Typography } from '@mui/material';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PageToolbar } from '@/components/AppShell/PageToolbar';
-import { StickyComposer, type StickyComposerHandle } from '@/components/sticky/StickyComposer';
+import { UnifiedComposer, type UnifiedComposerHandle } from '@/components/UnifiedComposer';
 import {
     categoriesOf, TIMELINE_FILTERS, filterMatches, categoryLabelKey,
     type TimelineCategory, type TimelineFilter,
@@ -29,7 +29,7 @@ const FILTER_STORAGE_KEY = 'timelineFilter';
  * ⚠️★ 分类条与搜索是**这个模式自己的头部**，不读 `display.timelineFilter` / `timelineSearch`：
  *    那两个开关的注释写明是「标准模式的时间流」专属（`modes: ['default']`），
  *    在新模式里放一个拨了没反应的开关比不放更糟。
- * ⚠️★ 输入区两个开关都关掉时**不渲染** `StickyComposer`：它在「不能发」时会退化成搜索框，
+ * ⚠️★ 输入区两个开关都关掉时**不渲染** `UnifiedComposer`：它在「不能发」时会退化成搜索框，
  *    而这一屏的头部已经有搜索框了 —— 并排两个搜索框只会让人不知道哪个算数。
  * ⚠️ 按日分组的键用 `lib/util` 的 `localDateKey`（本地日）—— 与热力图跳转同一份实现，
  *    别在这里再写一次 `new Date(...)` 拼日期。
@@ -37,7 +37,7 @@ const FILTER_STORAGE_KEY = 'timelineFilter';
 export default function TimelineWall() {
     const { t, i18n } = useTranslation();
     const display = useDisplaySettings();
-    const composerRef = useRef<StickyComposerHandle | null>(null);
+    const composerRef = useRef<UnifiedComposerHandle | null>(null);
     const scrollRef = useRef<HTMLDivElement | null>(null);
 
     const received = useAppStore((s) => s.received);
@@ -251,7 +251,7 @@ export default function TimelineWall() {
 
                 {canCompose && (
                     <Box sx={{ flexShrink: 0, pb: 1.25 }}>
-                        <StickyComposer ref={composerRef} variant="timeline" />
+                        <UnifiedComposer ref={composerRef} variant="timeline" />
                     </Box>
                 )}
 

@@ -67,16 +67,18 @@ export const DISPLAY_TOGGLES = [
     // 刷新方式：标准模式敲木鱼；其它模式刷新网页（条上没有独立刷新按钮）。
     { key: 'quoteBar', group: 'content', labelKey: 'showQuoteBar', icon: 'mdi-format-quote-open' },
 
-    // ── 输入区（标准模式输入框下方那排小图标）────────────────────────
+    // ── 输入区（composer card 工具栏那排小图标）────────────────────────
     // 文案复用已有的 traditionalColors / shortcuts / toggleDarkMode / muyu，
     // 不另造同义词。
     // 输入框右上角的「全屏」按钮不在这里 —— 它贴着输入框，属于输入区本身，
     // 不是那排可收的图标。
-    { key: 'composerDevice', group: 'composer', labelKey: 'showComposerDevice', icon: 'mdi-laptop', modes: ONLY_DEFAULT },
-    { key: 'composerPalette', group: 'composer', labelKey: 'traditionalColors', icon: 'mdi-palette-swatch', modes: ONLY_DEFAULT },
-    { key: 'composerShortcuts', group: 'composer', labelKey: 'shortcuts', icon: 'mdi-flash', modes: ONLY_DEFAULT },
-    { key: 'composerTheme', group: 'composer', labelKey: 'toggleDarkMode', icon: 'mdi-weather-night', modes: ONLY_DEFAULT },
-    { key: 'composerMuyu', group: 'composer', labelKey: 'muyu', icon: 'muyu', modes: ONLY_DEFAULT },
+    // ⚠️ 2026-12-26：**不再写 `modes: ONLY_DEFAULT`** —— 四个模式共用同一套 composer card
+    //    （标准 / 便签 / 时间线 / 看板），图标在哪个模式都要能按模式开关（默认全开）。
+    { key: 'composerDevice', group: 'composer', labelKey: 'showComposerDevice', icon: 'mdi-laptop' },
+    { key: 'composerPalette', group: 'composer', labelKey: 'traditionalColors', icon: 'mdi-palette-swatch' },
+    { key: 'composerShortcuts', group: 'composer', labelKey: 'shortcuts', icon: 'mdi-flash' },
+    { key: 'composerTheme', group: 'composer', labelKey: 'toggleDarkMode', icon: 'mdi-weather-night' },
+    { key: 'composerMuyu', group: 'composer', labelKey: 'muyu', icon: 'muyu' },
     // 两个「整块关掉」的开关：文本输入框 / 上传文件。
     // 关掉整块是给「只想收、不想发」或「只用其中一种」的人用的 ——
     // 只关图标那排解决不了这个（图标底下还留着空输入框）。
@@ -85,10 +87,8 @@ export const DISPLAY_TOGGLES = [
     // 不是「所有模式共用一份值」。存储始终是 displayByMode[模式][开关]，
     // 每个模式各存各的（见 store/app.js），在聊天里关掉不会影响标准模式。
     //
-    // 为什么必须每个模式都出现：发送区有两套实现 ——
-    // UnifiedComposer（标准模式）和 StickyComposer（其余模式），
-    // 但「文本输入 / 上传文件」这两块两边都有，所以每一端都该能关。
-    // 上面那排图标则相反：只有 UnifiedComposer 有，所以是 ONLY_DEFAULT。
+    // 四个模式共用同一个 UnifiedComposer（`variant` 换皮肤），所以「文本输入 / 上传文件」
+    // 以及上面那排图标都该在每个模式的面板里出现（各模式各存各的值）。
     { key: 'composerText', group: 'composer', labelKey: 'showComposerText', icon: 'mdi-text-box-outline' },
     { key: 'composerUpload', group: 'composer', labelKey: 'showComposerUpload', icon: 'mdi-cloud-upload-outline' },
 

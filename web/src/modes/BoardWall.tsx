@@ -4,7 +4,7 @@ import { Box, Button, Dialog, DialogContent, DialogTitle, IconButton, Menu, Menu
 import axios from 'axios';
 import { PageToolbar } from '@/components/AppShell/PageToolbar';
 import { BoardCardBody } from '@/components/board/BoardCardBody';
-import { StickyComposer } from '@/components/sticky/StickyComposer';
+import { UnifiedComposer } from '@/components/UnifiedComposer';
 import { ShareLinkButton } from '@/components/ShareLinkButton';
 import { MdiIcon } from '@/components/ui/MdiIcon';
 import { useAppStore, type ReceivedItem } from '@/stores/appStore';
@@ -101,7 +101,7 @@ export default function BoardWall() {
     return (
         // ⚠️★ `board-wall` 这个类名**必须留着**：看板那几个面板色（`--board-panel-bg` /
         // `--board-hairline` / `--board-hint`）由它（以及 `.dark .board-wall`）提供，
-        // 而发送区（StickyComposer variant="board"）靠这几个变量取色。
+        // 而发送区（UnifiedComposer variant="board"）靠这几个变量取色。
         // 它同时也是与 Vue 版对齐的锚点 —— Vue 的 BoardWall 根节点就是这个类。
         // 少了它：浅色下靠 var() 兜底值看着还正常，**暗色下会白底配浅字**（等于看不见）。
         <Box className="board-wall" sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -218,7 +218,7 @@ export default function BoardWall() {
                     <Typography variant="caption" color="text.secondary">
                         {t('boardNewCardIn', { column: t('boardColumnTodo') })}
                     </Typography>
-                    <StickyComposer variant="board" />
+                    <UnifiedComposer variant="board" />
                 </Box>
             </Box>
 

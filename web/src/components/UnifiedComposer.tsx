@@ -25,19 +25,31 @@ export interface UnifiedComposerHandle {
     addFiles: (files: File[]) => void;
 }
 
+/** 输入框的皮肤：标准模式是 `default`（边框卡片），其余三个模式沿用各自的纸/面板皮肤。 */
+export type ComposerVariant = 'default' | 'sticky' | 'timeline' | 'board';
+
 const isMac = typeof navigator !== 'undefined' && /mac|iphone|ipad|ipod/i.test(navigator.userAgent || '');
+const isTouchOnly = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(pointer: coarse)').matches
+    : false;
 
 /**
- * 标准模式输入区 —— 从 web-vue3/src/components/UnifiedComposer.vue 移植。
+ * 输入区（composer card）—— 标准模式与便签 / 时间线 / 看板**共用这一套**。
+ *
+ * 结构：一个边框卡片（`__field`）里两行 —— 上面文本行（➕ + 输入框 + 全屏），
+ * 下面工具栏行（限额/设备/木鱼/调色板/快捷键/主题/更多 + 发送）。
+ * 四个模式只靠 `variant` 换皮肤（CSS：`.unified-composer--sticky/--timeline/--board`）。
+ * ⚠️ 非标准模式把文本与上传都关掉时**退化成搜索框**（标准模式由 DefaultMode 自己处理搜索/隐藏）。
  *
  * ⚠️★ 发送那条 POST 的**唯一**定义在 `services/send.ts`（分享桥走的是同一个函数）。
  * ⚠️★ 有文件时**必须**拦下浏览器默认粘贴行为，否则会把文件名当文本插进输入框。
  */
-export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function UnifiedComposer(_props, ref) {
+export const UnifiedComposer = forwardRef<UnifiedComposerHandle, { variant?: ComposerVariant }>(function UnifiedComposer({ variant = 'default' }, ref) {
     const { t } = useTranslation();
     const display = useDisplaySettings();
     const send = useAppStore((s) => s.send);
     const config = useAppStore((s) => s.config);
+    const searchQuery = useAppStore((s) => s.searchQuery);
     const fullscreenSendClose = useAppStore((s) => s.fullscreenSendClose);
     const fullscreenOpacity = useAppStore((s) => s.fullscreenOpacity);
     const connected = useWebSocketStore((s) => s.websocket !== null);
@@ -70,7 +82,13 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
     const sendDisabled = !connected || progress || (!send.text && !send.files.length) || send.text.length > config.text.limit;
     const pasteKey = isMac ? '⌘+V' : 'Ctrl+V';
     const sendShortcutLabel = t('sendShortcutTip', { keys: isMac ? '⌘+Enter' : 'Ctrl+Enter' });
-    const textareaPlaceholder = `${t('composerSlashHint')} ${sendShortcutLabel}`;
+    // 便签墙是「新建便签…」，其余是 `/` 模板提示；触屏不显示快捷键尾巴（没有键盘）。
+    const placeholderKey = variant === 'sticky' ? 'stickyNewNote' : 'composerSlashHint';
+    const textareaPlaceholder = isTouchOnly ? t(placeholderKey) : `${t(placeholderKey)} ${sendShortcutLabel}`;
+    const sendLabel = variant === 'sticky' ? t('stickyStick') : t('send');
+    // 文本区行数：标准 1–4 行；便签 3 行起；时间线 2 行起；看板 5 行起（要写任务清单/表格）。
+    const minRows = variant === 'board' ? 5 : variant === 'sticky' ? 3 : variant === 'timeline' ? 2 : 1;
+    const maxRows = variant === 'board' ? 12 : variant === 'sticky' || variant === 'timeline' ? 8 : 4;
 
     const handleSelectFiles = useCallback((files: File[]) => {
         if (!files.length) return;
@@ -220,6 +238,22 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
         return t('otherDevice');
     };
 
+    // 文本区与上传区都关掉：非标准模式把这块位置改成搜索框（不能发的时候，搜索才是主操作）；
+    // 标准模式返回 null —— 搜索条由 DefaultMode 自己渲染（`timelineSearch` / 纯预览模式）。
+    if (!display.composerText && !display.composerUpload) {
+        if (variant === 'default') return null;
+        return (
+            <TextField
+                fullWidth
+                size="small"
+                value={searchQuery}
+                placeholder={t('searchPlaceholder')}
+                onChange={(e) => useAppStore.getState().setSearchQuery(e.target.value)}
+                slotProps={{ input: { startAdornment: null } }}
+            />
+        );
+    }
+
     // 限额：**不再常驻在输入框上**。页脚图标行里放一枚「限额」图标（点开看完整说明），
     // 输入文字时在旁边显示**剩余可输入字符**（4096 - 已输入；< 200 警示、负数错误）。
     const limitsEnabled = display.composerText || display.composerUpload;
@@ -250,7 +284,7 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
     return (
         <>
             <Box
-                className="unified-composer"
+                className={`unified-composer unified-composer--${variant}`}
                 onDragEnter={(e) => { e.preventDefault(); setDragover(true); }}
                 onDragOver={(e) => { e.preventDefault(); setDragover(true); }}
                 onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragover(false); }}
@@ -264,10 +298,10 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                     // ⚠️★ 融入背景：不再是一块白底 + 边框，直接坐在页面底上。
                     //    边框只在**拖拽进来**时出现（那是唯一需要「整块高亮」的时刻）。
                     //    输入框的边框画在**输入行**那一层（把 ➕ 一起包进去，见下）。
-                    border: 1,
+                    border: variant === 'default' ? 1 : 0,
                     borderColor: dragover ? 'primary.main' : 'transparent',
                     borderRadius: 4,
-                    p: { xs: 0.5, md: 1.5 },
+                    p: variant === 'default' ? { xs: 0.5, md: 1.5 } : 0,
                     display: 'flex',
                     flexDirection: 'column',
                     bgcolor: 'transparent',
@@ -301,6 +335,7 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                                         <IconButton
                                             size="small"
                                             aria-label={t('addFilesShort')}
+                                            className="unified-composer__attach"
                                             sx={{ flex: 'none' }}
                                             // ⚠️ 不抢焦点（与页脚按钮同理）
                                             onMouseDown={(e) => e.preventDefault()}
@@ -334,10 +369,10 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                                         multiline
                                         variant="standard"
                                         InputProps={{ disableUnderline: true }}
-                                        minRows={1}
-                                        maxRows={4}
+                                        minRows={minRows}
+                                        maxRows={maxRows}
                                         // 右上角给全屏按钮让位，文字不要压到它下面
-                                        sx={{ '& .MuiInputBase-inputMultiline': { pr: 4 } }}
+                                        sx={{ '& textarea': { pr: 4 } }}
                                         value={send.text}
                                         placeholder={textareaPlaceholder}
                                         onChange={(e) => useAppStore.setState({ send: { ...useAppStore.getState().send, text: e.target.value } })}
@@ -471,7 +506,7 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                                     startIcon={<MdiIcon name="mdi-send" size={16} />}
                                     sx={{ whiteSpace: 'nowrap', flex: 'none', ml: 'auto' }}
                                 >
-                                    {t('send')}
+                                    {sendLabel}
                                 </Button>
                             )}
                         </Box>

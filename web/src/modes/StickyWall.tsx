@@ -4,7 +4,7 @@ import { Box, Button, Stack, Typography } from '@mui/material';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PageToolbar } from '@/components/AppShell/PageToolbar';
 import { StickyNote } from '@/components/sticky/StickyNote';
-import { StickyComposer, type StickyComposerHandle } from '@/components/sticky/StickyComposer';
+import { UnifiedComposer, type UnifiedComposerHandle } from '@/components/UnifiedComposer';
 import { useAppStore, selectVisibleReceived } from '@/stores/appStore';
 import { useWebSocketStore } from '@/stores/wsStore';
 import { useStickyAutoscroll } from '@/hooks/useStickyAutoscroll';
@@ -21,7 +21,7 @@ import { toast } from '@/stores/toastStore';
  */
 export default function StickyWall() {
     const { t } = useTranslation();
-    const composerRef = useRef<StickyComposerHandle | null>(null);
+    const composerRef = useRef<UnifiedComposerHandle | null>(null);
     const streamRef = useRef<HTMLDivElement | null>(null);
 
     const received = useAppStore((s) => s.received);
@@ -129,7 +129,7 @@ export default function StickyWall() {
                 )}
 
                 <Box sx={{ flexShrink: 0, pt: 1.75 }}>
-                    <StickyComposer ref={composerRef} />
+                    <UnifiedComposer ref={composerRef} variant="sticky" />
                 </Box>
             </Box>
         </Box>
