@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Button, ButtonGroup, Dialog, DialogContent, DialogTitle, IconButton, Typography } from '@mui/material';
+import { Button, ButtonGroup, Dialog, DialogContent, DialogTitle, IconButton, Tooltip, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { QRCodeSVG } from 'qrcode.react';
 import axios from 'axios';
@@ -46,6 +46,19 @@ export function PageQrDialog({ open, onClose }: { open: boolean; onClose: () => 
 
     const url = mode === 'latest' ? latestContentUrl : currentPageUrl;
 
+    // 弹窗标题显示的是**房间名**（不再是「扫码访问」）：手机上顶栏那颗 chip 空间不够时
+    // 只显示延迟数字（见 `PageToolbar`），点进来得能看见自己在哪个房间。
+    const roomName = room || t('publicRoom');
+
+    const copyRoomName = async () => {
+        try {
+            await copyTextToClipboard(roomName);
+            toast(t('copySuccess'));
+        } catch {
+            toast(t('copyFailedGeneral'));
+        }
+    };
+
     const copyUrl = async () => {
         try {
             await copyTextToClipboard(url);
@@ -57,8 +70,13 @@ export function PageQrDialog({ open, onClose }: { open: boolean; onClose: () => 
 
     return (
         <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-            <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                {t('scanToAccess')}
+            <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{roomName}</span>
+                <Tooltip title={t('copyRoomName')}>
+                    <IconButton size="small" aria-label={t('copyRoomName')} onClick={copyRoomName}>
+                        <MdiIcon name="mdi-content-copy" size={16} />
+                    </IconButton>
+                </Tooltip>
                 <span style={{ flex: 1 }} />
                 <IconButton size="small" onClick={onClose} aria-label={t('close')}>
                     <MdiIcon name="mdi-close" size={18} />

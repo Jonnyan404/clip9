@@ -73,7 +73,6 @@ export const DISPLAY_TOGGLES = [
     // 输入框右上角的「全屏」按钮不在这里 —— 它贴着输入框，属于输入区本身，
     // 不是那排可收的图标。
     { key: 'composerDevice', group: 'composer', labelKey: 'showComposerDevice', icon: 'mdi-laptop', modes: ONLY_DEFAULT },
-    { key: 'composerSwap', group: 'composer', labelKey: 'showComposerSwap', icon: 'mdi-swap-vertical', modes: ONLY_DEFAULT },
     { key: 'composerPalette', group: 'composer', labelKey: 'traditionalColors', icon: 'mdi-palette-swatch', modes: ONLY_DEFAULT },
     { key: 'composerShortcuts', group: 'composer', labelKey: 'shortcuts', icon: 'mdi-flash', modes: ONLY_DEFAULT },
     { key: 'composerTheme', group: 'composer', labelKey: 'toggleDarkMode', icon: 'mdi-weather-night', modes: ONLY_DEFAULT },
@@ -147,7 +146,6 @@ export const DEFAULT_DISPLAY = {
     // 默认关等于「升级后功能消失」，用户根本不知道是设置里多了个开关；
     // 默认开则相反 —— 想清静的人自己去设置里关，找不到也不会觉得坏了什么。
     composerDevice: true,
-    composerSwap: true,
     composerPalette: true,
     composerShortcuts: true,
     composerTheme: true,

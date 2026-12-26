@@ -152,7 +152,6 @@ export interface AppState {
     displayByMode: Record<string, Record<string, boolean>>;
     searchQuery: string;
     shareDefaults: ShareDefaults;
-    composerPrimary: string;
     fullscreenSendClose: boolean;
     /** 全屏输入框的背景不透明度（30–100，%）。见 `FULLSCREEN_OPACITY_MIN` 的说明。 */
     fullscreenOpacity: number;
@@ -162,7 +161,6 @@ export interface AppState {
     setSearchQuery: (value: string) => void;
     setShareDefaults: (next: Partial<ShareDefaults>) => void;
     setConfig: (config: AppConfig) => void;
-    toggleComposerPrimary: () => void;
     toggleFullscreenSendClose: () => void;
     setFullscreenOpacity: (value: number) => void;
     setUiMode: (mode: string) => void;
@@ -212,7 +210,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     displayByMode: loadDisplayByMode(),
     searchQuery: '',
     shareDefaults: loadShareDefaults(),
-    composerPrimary: localStorage.getItem('composerPrimary') || 'text',
     fullscreenSendClose: localStorage.getItem('fullscreenSendClose') !== null
         ? localStorage.getItem('fullscreenSendClose') === 'true'
         : true,
@@ -257,12 +254,6 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     setConfig: (config) => set({ config }),
 
-    toggleComposerPrimary: () => {
-        const next = get().composerPrimary === 'files' ? 'text' : 'files';
-        set({ composerPrimary: next });
-        localStorage.setItem('composerPrimary', next);
-    },
-
     toggleFullscreenSendClose: () => {
         const next = !get().fullscreenSendClose;
         set({ fullscreenSendClose: next });
@@ -283,7 +274,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         set({ uiMode: mode, searchQuery: '' });
     },
 
-    // 拨动的是**当前模式**的开关。持久化写在 action 里（跟 uiMode / composerPrimary 同一写法）。
+    // 拨动的是**当前模式**的开关。持久化写在 action 里（跟 uiMode / fullscreenSendClose 同一写法）。
     setDisplayToggle: (key, value) => {
         const state = get();
         const next = {

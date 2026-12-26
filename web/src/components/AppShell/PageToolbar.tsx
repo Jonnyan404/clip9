@@ -171,7 +171,7 @@ export function PageToolbar({ variant = 'default' }: { variant?: string }) {
                                 </IconButton>
                             </Tooltip>
                         ) : (
-                        <Tooltip title={t('showQrCode')}>
+                        <Tooltip title={`${room || t('publicRoom')} · ${t('showQrCode')}`}>
                             <Chip
                                 size="small"
                                 variant="outlined"
@@ -180,10 +180,24 @@ export function PageToolbar({ variant = 'default' }: { variant?: string }) {
                                 // 所以用主色的浅底补出那个观感 —— 房间名跟随主题色。
                                 sx={{ bgcolor: 'color-mix(in srgb, var(--mui-palette-primary-main) 12%, transparent)' }}
                                 onClick={actions.openPageQr}
+                                aria-label={`${room || t('publicRoom')} · ${t('showQrCode')}`}
                                 icon={<MdiIcon name={isProtected ? 'mdi-lock' : 'mdi-earth'} size={16} />}
                                 label={
                                     <Stack direction="row" alignItems="center" spacing={0.75} sx={{ minWidth: 0 }}>
-                                        <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 180 }}>
+                                        {/* ⚠️★ 窄屏（xs）且量到延迟时**只留延迟数字**（2026-12-26 用户要求）：
+                                            手机顶栏塞不下「房间名 + 延迟」，而延迟是这里最该看的东西。
+                                            房间名没丢 —— 点进去的弹窗标题就是它，aria-label 里也留着。
+                                            没量到延迟（断线 / 首拍未回）时退回显示房间名，不至于只剩一颗图标。 */}
+                                        <Box
+                                            component="span"
+                                            sx={{
+                                                display: connected && latency !== null ? { xs: 'none', sm: 'inline' } : 'inline',
+                                                overflow: 'hidden',
+                                                textOverflow: 'ellipsis',
+                                                whiteSpace: 'nowrap',
+                                                maxWidth: 180,
+                                            }}
+                                        >
                                             {room || t('publicRoom')}
                                         </Box>
                                         {connected && latency !== null && (
