@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Button, ButtonGroup, Dialog, DialogContent, DialogTitle, IconButton, Tooltip, Typography } from '@mui/material';
+import { Box, Button, ButtonGroup, Dialog, DialogContent, DialogTitle, IconButton, Tooltip, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { QRCodeSVG } from 'qrcode.react';
 import axios from 'axios';
@@ -70,17 +70,26 @@ export function PageQrDialog({ open, onClose }: { open: boolean; onClose: () => 
 
     return (
         <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-            <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{roomName}</span>
-                <Tooltip title={t('copyRoomName')}>
-                    <IconButton size="small" aria-label={t('copyRoomName')} onClick={copyRoomName}>
-                        <MdiIcon name="mdi-content-copy" size={16} />
+            {/* ⚠️ 标题**居中**：两侧各留 28px（关闭按钮那一格宽），中间那格才是真正居中的 ——
+                左边不放占位的话，房间名会被右边的关闭按钮挤偏半个按钮宽。 */}
+            <DialogTitle sx={{ display: 'grid', gridTemplateColumns: '28px minmax(0, 1fr) 28px', alignItems: 'center', gap: 0.5 }}>
+                <span />
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.5, minWidth: 0 }}>
+                    {/* 左边补一个和复制按钮等宽的占位：居中的是**房间名**本身，
+                        不是「房间名 + 复制按钮」这一组（否则名字会被按钮往左顶半个按钮宽）。 */}
+                    <span style={{ width: 26, flex: 'none' }} />
+                    <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{roomName}</span>
+                    <Tooltip title={t('copyRoomName')}>
+                        <IconButton size="small" aria-label={t('copyRoomName')} onClick={copyRoomName} sx={{ flex: 'none', p: 0.5, width: 26, height: 26 }}>
+                            <MdiIcon name="mdi-content-copy" size={16} />
+                        </IconButton>
+                    </Tooltip>
+                </Box>
+                <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                    <IconButton size="small" onClick={onClose} aria-label={t('close')}>
+                        <MdiIcon name="mdi-close" size={18} />
                     </IconButton>
-                </Tooltip>
-                <span style={{ flex: 1 }} />
-                <IconButton size="small" onClick={onClose} aria-label={t('close')}>
-                    <MdiIcon name="mdi-close" size={18} />
-                </IconButton>
+                </Box>
             </DialogTitle>
             <DialogContent sx={{ textAlign: 'center', pb: 3 }}>
                 <ButtonGroup size="small" sx={{ mb: 2 }}>

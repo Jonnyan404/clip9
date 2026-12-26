@@ -342,21 +342,6 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                     </Box>
                 )}
 
-                {/* ⚠️ 限额行只在**有文字**时出现：空输入时的「0/4096 · 文件 3MB」是一行 37px 的纯噪音。 */}
-                {!compact && display.composerText && display.composerUpload && send.text.length > 0 && (
-                    <Stack direction="row" alignItems="center" spacing={1} sx={{ py: 0.5, order: 2 }}>
-                        <Box sx={{ flex: 1, height: '1px', bgcolor: 'divider' }} />
-                        <Typography variant="caption" color="text.secondary">
-                            {t('composerTextLimit', { current: send.text.length, limit: config.text.limit })}
-                        </Typography>
-                        <Box sx={{ width: 24, height: '1px', bgcolor: 'divider' }} />
-                        <Typography variant="caption" color="text.secondary">
-                            {t('fileSizeLimit', { limit: prettyFileSize(config.file.limit) })}
-                        </Typography>
-                        <Box sx={{ flex: 1, height: '1px', bgcolor: 'divider' }} />
-                    </Stack>
-                )}
-
                 {/* 已选文件（可删）。原来它挂在上传框下面；上传框删掉之后独立成一行。 */}
                 {display.composerUpload && send.files.length > 0 && (
                     <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', pt: 1, order: 3 }}>
@@ -381,8 +366,10 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                 )}
 
                 {/* ⚠️ 页脚是**三列 grid**（对应 Vue 的 `minmax(0,1fr) auto minmax(0,1fr)`）：
-                    图标组占第 2 列 → 视觉居中；发送按钮占第 3 列 → 右对齐。
-                    用 flex + `flex:1` 撑开是做不到居中的（那样只会把图标推到右边）。 */}
+                    第 1 列放限额文字（左对齐）、图标组占第 2 列 → 视觉居中、发送按钮占第 3 列 → 右对齐。
+                    ⚠️★ 第 3 列下限是 `max-content`（不是 0）：发送按钮被压窄时会把「发送」两字
+                    折成两行（实测 64×54，页脚撑到 63px）。固定成内容宽之后按钮不再变形，
+                    第 1 列拿剩下的空间，桌面端两列仍相等（图标依旧居中）。 */}
                 {/* ⚠️★ 页脚必须显式 `order: 5`。上面那几块用了 `order` 1/2/3 排顺序，
                     而**没写 order 的元素默认是 0** —— 于是页脚会被排到它们**前面**（跑到输入区顶部）。
                     凡是同容器里有元素用了 order，其余元素都要显式给值。 */}
@@ -403,9 +390,9 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                             }
                             : {
                                 display: 'grid',
-                                gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
+                                gridTemplateColumns: 'minmax(0, 1fr) auto minmax(max-content, 1fr)',
                                 alignItems: 'center',
-                                gap: 1.5,
+                                gap: { xs: 1, sm: 1.5 },
                                 pt: 1,
                                 borderTop: 1,
                                 borderColor: 'divider',
@@ -413,14 +400,41 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                             }),
                     }}
                 >
+                    {/* 限额信息（原先是输入框下方单独一条 37px 的横线行，现并进图标这一行）。
+                        ⚠️ 窄屏只留「文本 2/4096」—— 文件上限只在选文件时才有意义（超了会 toast），
+                        而手机上一行放不下两段；宽度实在不够时省略号截断，不撑破布局。 */}
+                    {!compact && display.composerText && display.composerUpload && (
+                        <Box
+                            className="unified-composer__limits"
+                            sx={{ gridColumn: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12, lineHeight: 1.2, color: 'text.secondary' }}
+                        >
+                            {send.text.length > 0 && (
+                                <>
+                                    {t('composerTextLimit', { current: send.text.length, limit: config.text.limit })}
+                                    <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}> · </Box>
+                                </>
+                            )}
+                            <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                                {t('fileSizeLimit', { limit: prettyFileSize(config.file.limit) })}
+                            </Box>
+                        </Box>
+                    )}
                     {/* 收起态只留发送按钮（➕ 已经挪到输入框左边那一行）。 */}
                     {!compact && (
-                    <Stack className="unified-composer__footer-icons" direction="row" alignItems="center" justifyContent="center" spacing={0.5} sx={{ gridColumn: 2, minWidth: 0 }}>
+                    <Stack className="unified-composer__footer-icons" direction="row" alignItems="center" justifyContent="center" spacing={{ xs: 0.25, sm: 0.5 }} sx={{ gridColumn: 2, minWidth: 0 }}>
                     {display.composerDevice && (
                         <Tooltip title={t('connectedTotal', { count: devices.length })}>
-                            <Button className="unified-composer__device" size="small" sx={{ color: 'text.secondary' }} startIcon={<MdiIcon name="mdi-laptop" size={16} />} onClick={() => setDeviceDialog(true)}>
-                                {deviceStats.desktop} / {deviceStats.mobile} / {deviceStats.other}
-                            </Button>
+                            {/* ⚠️ 窄屏只留图标：带数字的「1 / 0 / 0」宽 ~73px，手机上放不下
+                                （还要给限额文字和发送按钮让位）。点开仍是同一个设备列表弹窗。 */}
+                            {mobile ? (
+                                <IconButton size="small" aria-label={t('connectedTotal', { count: devices.length })} onClick={() => setDeviceDialog(true)}>
+                                    <MdiIcon name="mdi-laptop" size={18} />
+                                </IconButton>
+                            ) : (
+                                <Button className="unified-composer__device" size="small" sx={{ color: 'text.secondary' }} startIcon={<MdiIcon name="mdi-laptop" size={16} />} onClick={() => setDeviceDialog(true)}>
+                                    {deviceStats.desktop} / {deviceStats.mobile} / {deviceStats.other}
+                                </Button>
+                            )}
                         </Tooltip>
                     )}
                     {/* ⚠️ 原「赞赏支持」金色闪动图标已换成木鱼（赞赏入口只剩「设置 → 关于」）：
@@ -471,7 +485,8 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                             disabled={sendDisabled}
                             onClick={sendAll}
                             startIcon={<MdiIcon name="mdi-send" size={16} />}
-                            sx={compact ? undefined : { gridColumn: 3, justifySelf: 'end' }}
+                            // ⚠️ `whiteSpace: nowrap` 不能省：窄屏被压窄时「发送」会折成两行（按钮变高、页脚跟着变高）。
+                            sx={{ whiteSpace: 'nowrap', ...(compact ? {} : { gridColumn: 3, justifySelf: 'end' }) }}
                         >
                             {t('send')}
                         </Button>
