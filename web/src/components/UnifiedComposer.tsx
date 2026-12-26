@@ -2,7 +2,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRe
 import { useTranslation } from 'react-i18next';
 import { flushSync } from 'react-dom';
 import {
-    Box, Button, Chip, Dialog, DialogContent, DialogTitle, IconButton, Slider, Stack, TextField, Tooltip, Typography, useMediaQuery,
+    Box, Button, Chip, Dialog, DialogContent, DialogTitle, IconButton, Popover, Slider, Stack, TextField, Tooltip, Typography, useMediaQuery,
 } from '@mui/material';
 import { useColorScheme } from '@mui/material/styles';
 import { FULLSCREEN_OPACITY_MAX, FULLSCREEN_OPACITY_MIN, selectUseDark, useAppStore } from '@/stores/appStore';
@@ -54,6 +54,7 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
     const [deviceDialog, setDeviceDialog] = useState(false);
     const [colorDialog, setColorDialog] = useState(false);
     const [shortcutsDialog, setShortcutsDialog] = useState(false);
+    const [limitsAnchor, setLimitsAnchor] = useState<HTMLElement | null>(null);
 
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
     const selectFileRef = useRef<HTMLInputElement | null>(null);
@@ -218,24 +219,12 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
         return t('otherDevice');
     };
 
-    // 限额信息：**纯数字**（`0/4096` / `256MB`），做成两枚小 chip 分挂输入框**左右两侧**。
-    // ⚠️ 文件大小去掉 `256 MB` 中间的空格（窄屏省 10px）。按各自开关取舍，都没有就不渲染。
-    const textLimitLabel = display.composerText
-        ? t('composerTextLimit', { current: send.text.length, limit: config.text.limit })
-        : '';
-    const fileLimitLabel = display.composerUpload
-        ? t('fileSizeLimit', { limit: prettyFileSize(config.file.limit).replace(/\s+/g, '') })
-        : '';
-    const limitsLabel = [textLimitLabel, fileLimitLabel].filter(Boolean).join('·');
-
-    const limitChipSx = {
-        flex: 'none',
-        height: 22,
-        bgcolor: 'background.default',
-        border: '1px solid',
-        borderColor: 'divider',
-        '& .MuiChip-label': { px: 1, fontSize: 11 },
-    } as const;
+    // 限额：**不再常驻在输入框上**。页脚图标行里放一枚「限额」图标（点开看完整说明），
+    // 输入文字时在旁边显示**剩余可输入字符**（4096 - 已输入；< 200 警示、负数错误）。
+    const limitsEnabled = display.composerText || display.composerUpload;
+    const remaining = config.text.limit - send.text.length;
+    const showRemaining = display.composerText && send.text.length > 0;
+    const remainingColor = remaining < 0 ? 'error.main' : remaining < 200 ? 'warning.main' : 'text.secondary';
 
     return (
         <>
@@ -290,18 +279,6 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                                 '&:focus-within': { borderColor: 'primary.main' },
                             }}
                         >
-                            {(textLimitLabel || fileLimitLabel) && (
-                                // ⚠️ 两枚 chip **对称**压在输入框下边框上、**尽量靠中间**：整组居中（left 50%），
-                                //    而不是分贴左右两角。下方是居中的图标组，垂直方向错开（chip 底比图标顶高 6px）。
-                                <Box sx={{ position: 'absolute', left: '50%', bottom: 0, transform: 'translate(-50%, 50%)', zIndex: 2, display: 'flex', gap: 0.5 }}>
-                                    {textLimitLabel && (
-                                        <Chip size="small" className="unified-composer__limit-chip unified-composer__limit-chip--left" label={textLimitLabel} sx={limitChipSx} />
-                                    )}
-                                    {fileLimitLabel && (
-                                        <Chip size="small" className="unified-composer__limit-chip unified-composer__limit-chip--right" label={fileLimitLabel} sx={limitChipSx} />
-                                    )}
-                                </Box>
-                            )}
                             {display.composerUpload && (
                                 <Tooltip title={t(mobile ? 'addFilesShort' : 'addFiles', { keys: pasteKey })}>
                                     <IconButton
@@ -369,9 +346,6 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                                 <MdiIcon name="mdi-plus" size={20} />
                             </IconButton>
                         </Tooltip>
-                        {limitsLabel && (
-                            <Chip size="small" className="unified-composer__limit-chip" label={limitsLabel} sx={limitChipSx} />
-                        )}
                     </Box>
                 )}
 
@@ -415,10 +389,9 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                         gridTemplateColumns: 'minmax(0, 1fr) auto minmax(max-content, 1fr)',
                         alignItems: 'center',
                         gap: { xs: 1, sm: 1.5 },
-                        // ⚠️ 没有上分隔线：限额 chip 压在输入框下边框上，再画一条线会从它身上穿过去。
-                        // mt 1.5（12px）：chip 半压边框后往下探 11px，留出 9px 才不贴着居中的图标行。
+                        // ⚠️ 没有上分隔线（输入框自己的边框已经收口，再加一条线只是多一层）。
                         pt: 1,
-                        mt: 1.5,
+                        mt: 1,
                     }}
                 >
                     <Stack className="unified-composer__footer-icons" direction="row" alignItems="center" justifyContent="center" spacing={{ xs: 0.25, sm: 0.5 }} sx={{ gridColumn: 2, minWidth: 0 }}>
@@ -435,6 +408,28 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                                     {deviceStats.desktop} / {deviceStats.mobile} / {deviceStats.other}
                                 </Button>
                             )}
+                        </Tooltip>
+                    )}
+                    {/* 限额：点图标看完整说明（文本上限 / 文件上限），输入文字时在旁边显示剩余字符数。
+                        ⚠️ 图标放在设备数旁边 —— 页脚这排本来就是「点开看详情」的语法（设备/颜色/快捷键）。 */}
+                    {limitsEnabled && (
+                        <Tooltip title={t('composerLimitsTitle')}>
+                            <IconButton
+                                size="small"
+                                aria-label={showRemaining ? t('composerCharsLeft', { count: remaining }) : t('composerLimitsTitle')}
+                                onClick={(e) => setLimitsAnchor(e.currentTarget)}
+                                sx={{ gap: 0.25 }}
+                            >
+                                {/* ⚠️ 显示剩余数字时**不显示图标**（2026-12-26 用户要求）：两者只留一个 ——
+                                    空闲是 ⓘ，输入时变成数字，点开都是同一个限额弹层。 */}
+                                {showRemaining ? (
+                                    <Box component="span" sx={{ fontSize: 11, lineHeight: 1, fontVariantNumeric: 'tabular-nums', color: remainingColor }}>
+                                        {remaining}
+                                    </Box>
+                                ) : (
+                                    <MdiIcon name="mdi-information-outline" size={18} />
+                                )}
+                            </IconButton>
                         </Tooltip>
                     )}
                     {/* ⚠️ 原「赞赏支持」金色闪动图标已换成木鱼（赞赏入口只剩「设置 → 关于」）：
@@ -602,6 +597,29 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                         )}
                 </DialogContent>
             </Dialog>
+
+            {/* 限额说明弹层（点页脚那枚「限额」图标打开） */}
+            <Popover
+                open={Boolean(limitsAnchor)}
+                anchorEl={limitsAnchor}
+                onClose={() => setLimitsAnchor(null)}
+                anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+                transformOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+            >
+                <Box sx={{ px: 1.5, py: 1.25, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                    <Typography variant="subtitle2" sx={{ fontSize: 13 }}>{t('composerLimitsTitle')}</Typography>
+                    {display.composerText && (
+                        <Typography variant="caption" color="text.secondary">
+                            {t('composerTextLimit', { limit: config.text.limit })}
+                        </Typography>
+                    )}
+                    {display.composerUpload && (
+                        <Typography variant="caption" color="text.secondary">
+                            {t('fileSizeLimit', { limit: prettyFileSize(config.file.limit) })}
+                        </Typography>
+                    )}
+                </Box>
+            </Popover>
 
             <TraditionalColorDialog open={colorDialog} onClose={() => setColorDialog(false)} />
             <ShortcutsDialog open={shortcutsDialog} onClose={() => setShortcutsDialog(false)} />
