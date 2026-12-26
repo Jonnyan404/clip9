@@ -225,6 +225,7 @@
   "composerTextLimit": "文本上限 {limit} 字符",
   "composerLimitsTitle": "输入限额",
   "composerCharsLeft": "还可输入 {count} 字符",
+  "more": "更多",
   "expandTextPreview": "展开全文",
   "collapseTextPreview": "收起全文",
   "textPreviewTruncated": "当前先显示前 {limit} 内容",

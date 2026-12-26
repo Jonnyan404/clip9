@@ -305,6 +305,7 @@
   "composerTextLimit": "文字上限 {limit} 字元",
   "composerLimitsTitle": "輸入限額",
   "composerCharsLeft": "還可輸入 {count} 字元",
+  "more": "更多",
   "expandTextPreview": "顯示全部",
   "textPreviewTruncated": "預覽已截斷（{limit}）",
   "stickyDropHere": "放開即可新增",

@@ -2,7 +2,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRe
 import { useTranslation } from 'react-i18next';
 import { flushSync } from 'react-dom';
 import {
-    Box, Button, Chip, Dialog, DialogContent, DialogTitle, IconButton, Popover, Slider, Stack, TextField, Tooltip, Typography, useMediaQuery,
+    Box, Button, Chip, Dialog, DialogContent, DialogTitle, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, Popover, Slider, Stack, TextField, Tooltip, Typography, useMediaQuery,
 } from '@mui/material';
 import { useColorScheme } from '@mui/material/styles';
 import { FULLSCREEN_OPACITY_MAX, FULLSCREEN_OPACITY_MIN, selectUseDark, useAppStore } from '@/stores/appStore';
@@ -55,6 +55,7 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
     const [colorDialog, setColorDialog] = useState(false);
     const [shortcutsDialog, setShortcutsDialog] = useState(false);
     const [limitsAnchor, setLimitsAnchor] = useState<HTMLElement | null>(null);
+    const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
 
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
     const selectFileRef = useRef<HTMLInputElement | null>(null);
@@ -226,6 +227,26 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
     const showRemaining = display.composerText && send.text.length > 0;
     const remainingColor = remaining < 0 ? 'error.main' : remaining < 200 ? 'warning.main' : 'text.secondary';
 
+    // 主题切换（原来在页脚图标上，现在收进「更多」菜单）
+    const toggleTheme = () => {
+        // ⚠️ 看**当前实际明暗**（`time` / `prefer` 下 `dark` 本身不是 enable/disable）：
+        // 只看 `dark === 'enable'` 会在跟随系统/定时模式里点一下没变化、得再点一下。
+        const state = useAppStore.getState();
+        useAppStore.setState({ dark: selectUseDark(state) ? 'disable' : 'enable' });
+    };
+
+    // 「⋯ 更多」菜单里的项：调色板 / 快捷指令 / 深浅模式（各自跟随个性化开关）。
+    const moreItems: Array<{ key: string; icon: string; label: string; onClick: () => void }> = [];
+    if (display.composerPalette) {
+        moreItems.push({ key: 'palette', icon: 'mdi-palette-swatch', label: t('traditionalColors'), onClick: () => setColorDialog(true) });
+    }
+    if (display.composerShortcuts) {
+        moreItems.push({ key: 'shortcuts', icon: 'mdi-flash', label: t('shortcuts'), onClick: () => setShortcutsDialog(true) });
+    }
+    if (display.composerTheme) {
+        moreItems.push({ key: 'theme', icon: isDark ? 'mdi-white-balance-sunny' : 'mdi-weather-night', label: themeToggleLabel, onClick: toggleTheme });
+    }
+
     return (
         <>
             <Box
@@ -252,40 +273,93 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                     bgcolor: 'transparent',
                 }}
             >
-                {display.composerText && (
-                    <Box sx={{ order: 1 }}>
-                        {slashMenu && <ComposerSlashMenu items={SLASH_TEMPLATES as SlashTemplate[]} onPick={(item) => void insertSlashTemplate(item)} />}
-                        {/* 输入行：**边框把 ➕ 和输入框一起包住**（时间线模式也是同一个观感）——
-                            TextField 改成 standard 并去掉下划线，边框统一画在这一层。
-                            ⚠️ 聚焦时边框变主色，对应原来 outlined 输入框的聚焦态。 */}
-                        {/* 输入行：边框把 ➕ 和输入框一起包住；两枚限额 chip **对称地压在输入框下边框、尽量靠中间**（整组居中）。
-                            位置试过：中上 / 中下 / 左下 / 页脚文字 / 左右竖排 / 上方左右两侧 / 下方左右两侧 / 左下合并。
-                            位置试过：中上 / 左下 / 左右竖排 / 现在上方左右两侧。 */}
+                {/* ⚠️ 输入区 = **一个容器**（composer card）：上面文本行（➕ + 输入框），下面工具栏行
+                    （图标组靠左 + 发送靠右），全部在同一个边框里 —— 不再有框外那一行页脚。 */}
+                <Box sx={{ order: 1 }}>
+                    {slashMenu && <ComposerSlashMenu items={SLASH_TEMPLATES as SlashTemplate[]} onPick={(item) => void insertSlashTemplate(item)} />}
+                    <Box
+                        className="unified-composer__field"
+                        sx={{
+                            position: 'relative',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 0.5,
+                            border: 1,
+                            borderColor: 'divider',
+                            borderRadius: 3,
+                            px: 0.5,
+                            py: 0.5,
+                            '&:focus-within': { borderColor: 'primary.main' },
+                        }}
+                    >
+                        {display.composerText && (
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                {display.composerUpload && (
+                                    <Tooltip title={t(mobile ? 'addFilesShort' : 'addFiles', { keys: pasteKey })}>
+                                        <IconButton
+                                            size="small"
+                                            aria-label={t('addFilesShort')}
+                                            sx={{ flex: 'none' }}
+                                            // ⚠️ 不抢焦点（与页脚按钮同理）
+                                            onMouseDown={(e) => e.preventDefault()}
+                                            onClick={() => selectFileRef.current?.click()}
+                                        >
+                                            <MdiIcon name="mdi-plus" size={20} />
+                                        </IconButton>
+                                    </Tooltip>
+                                )}
+                                {/* ⚠️★ 「全屏编辑」按钮的定位祖先只能是**输入框这一层**，不能是整个 Box。
+                                    `/` 模板菜单（`ComposerSlashMenu`）是普通流式元素，插在输入行**上面** ——
+                                    菜单一出现 Box 顶部就变成了菜单，`top: 4` 的按钮于是跑上去跟模板挤成一行
+                                    （2026-10-30 用户报的「模板显示时按钮跟模板一行了」）。
+                                    锚在这一层之后，菜单显不显示它都贴着输入框右上角。 */}
+                                <Box sx={{ position: 'relative', flex: 1, minWidth: 0 }}>
+                                    <Tooltip title={t('fullscreenEdit')}>
+                                        {/* ⚠️ 按钮自己吃掉 mousedown 的默认行为（不抢输入框焦点） */}
+                                        <IconButton
+                                            size="small"
+                                            aria-label={t('fullscreenEdit')}
+                                            sx={{ position: 'absolute', top: 0, right: 0, zIndex: 1 }}
+                                            onMouseDown={(e) => e.preventDefault()}
+                                            onClick={() => setTextFullscreen(true)}
+                                        >
+                                            <MdiIcon name="mdi-fullscreen" size={18} />
+                                        </IconButton>
+                                    </Tooltip>
+                                    <TextField
+                                        inputRef={textareaRef}
+                                        fullWidth
+                                        multiline
+                                        variant="standard"
+                                        InputProps={{ disableUnderline: true }}
+                                        minRows={1}
+                                        maxRows={4}
+                                        // 右上角给全屏按钮让位，文字不要压到它下面
+                                        sx={{ '& .MuiInputBase-inputMultiline': { pr: 4 } }}
+                                        value={send.text}
+                                        placeholder={textareaPlaceholder}
+                                        onChange={(e) => useAppStore.setState({ send: { ...useAppStore.getState().send, text: e.target.value } })}
+                                        onKeyDown={onKeyDown}
+                                        onInput={onTextareaInput}
+                                        onCompositionEnd={onTextareaInput}
+                                    />
+                                </Box>
+                            </Box>
+                        )}
+
+                        {/* 工具栏行（框内）：图标组靠左，发送靠右 */}
                         <Box
-                            className="unified-composer__field"
-                            sx={{
-                                position: 'relative',
-                                display: 'flex',
-                                // ⚠️ 必须**垂直居中**（不是 flex-start）：输入框自动增长到 2–4 行时，
-                                //    ➕ 要跟着在左边居中；按钮本体跟着居中，点击热区才和看到的位置一致。
-                                alignItems: 'center',
-                                gap: 0.5,
-                                border: 1,
-                                borderColor: 'divider',
-                                borderRadius: 3,
-                                pl: 0.5,
-                                pr: 1,
-                                py: 0.5,
-                                '&:focus-within': { borderColor: 'primary.main' },
-                            }}
+                            className="unified-composer__footer"
+                            // ⚠️ 这排按钮都**不抢输入框焦点**（不吃 mousedown 默认行为）
+                            onMouseDown={(e) => e.preventDefault()}
+                            sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.25, sm: 0.5 }, minHeight: 30 }}
                         >
-                            {display.composerUpload && (
+                            {/* 只有上传、没有文字输入框时：➕ 就落在工具栏最左边 */}
+                            {!display.composerText && display.composerUpload && (
                                 <Tooltip title={t(mobile ? 'addFilesShort' : 'addFiles', { keys: pasteKey })}>
                                     <IconButton
                                         size="small"
                                         aria-label={t('addFilesShort')}
-                                        sx={{ flex: 'none' }}
-                                        // ⚠️ 不抢焦点（与页脚按钮同理）
                                         onMouseDown={(e) => e.preventDefault()}
                                         onClick={() => selectFileRef.current?.click()}
                                     >
@@ -293,61 +367,87 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                                     </IconButton>
                                 </Tooltip>
                             )}
-                            {/* ⚠️★ 「全屏编辑」按钮的定位祖先只能是**输入框这一层**，不能是整个 Box。
-                                `/` 模板菜单（`ComposerSlashMenu`）是普通流式元素，插在输入行**上面** ——
-                                菜单一出现 Box 顶部就变成了菜单，`top: 4` 的按钮于是跑上去跟模板挤成一行
-                                （2026-10-30 用户报的「模板显示时按钮跟模板一行了」）。
-                                锚在这一层之后，菜单显不显示它都贴着输入框右上角。 */}
-                            <Box sx={{ position: 'relative', flex: 1, minWidth: 0 }}>
-                                <Tooltip title={t('fullscreenEdit')}>
-                                    {/* ⚠️ 按钮自己吃掉 mousedown 的默认行为（不抢输入框焦点） */}
-                                    <IconButton
-                                        size="small"
-                                        aria-label={t('fullscreenEdit')}
-                                        sx={{ position: 'absolute', top: 0, right: 0, zIndex: 1 }}
-                                        onMouseDown={(e) => e.preventDefault()}
-                                        onClick={() => setTextFullscreen(true)}
-                                    >
-                                        <MdiIcon name="mdi-fullscreen" size={18} />
-                                    </IconButton>
-                                </Tooltip>
-                                <TextField
-                                    inputRef={textareaRef}
-                                    fullWidth
-                                    multiline
-                                    variant="standard"
-                                    InputProps={{ disableUnderline: true }}
-                                    minRows={1}
-                                    maxRows={4}
-                                    // 右上角给全屏按钮让位，文字不要压到它下面
-                                    sx={{ '& .MuiInputBase-inputMultiline': { pr: 4 } }}
-                                    value={send.text}
-                                    placeholder={textareaPlaceholder}
-                                    onChange={(e) => useAppStore.setState({ send: { ...useAppStore.getState().send, text: e.target.value } })}
-                                    onKeyDown={onKeyDown}
-                                    onInput={onTextareaInput}
-                                    onCompositionEnd={onTextareaInput}
-                                />
-                            </Box>
+                            <Stack className="unified-composer__footer-icons" direction="row" alignItems="center" spacing={{ xs: 0.25, sm: 0.5 }} sx={{ minWidth: 0 }}>
+                                {/* 限额：点图标看完整说明（文本上限 / 文件上限），输入文字时在旁边显示剩余字符数。
+                                    ⚠️ 放在这排图标的**第一个**（2026-12-26 用户要求）。 */}
+                                {limitsEnabled && (
+                                    <Tooltip title={t('composerLimitsTitle')}>
+                                        <IconButton
+                                            size="small"
+                                            aria-label={showRemaining ? t('composerCharsLeft', { count: remaining }) : t('composerLimitsTitle')}
+                                            onClick={(e) => setLimitsAnchor(e.currentTarget)}
+                                            sx={{ gap: 0.25 }}
+                                        >
+                                            {/* ⚠️ 显示剩余数字时**不显示图标**：空闲是 ⓘ，输入时变成数字，点开都是同一个弹层。 */}
+                                            {showRemaining ? (
+                                                <Box component="span" sx={{ fontSize: 11, lineHeight: 1, fontVariantNumeric: 'tabular-nums', color: remainingColor }}>
+                                                    {remaining}
+                                                </Box>
+                                            ) : (
+                                                <MdiIcon name="mdi-information-outline" size={18} />
+                                            )}
+                                        </IconButton>
+                                    </Tooltip>
+                                )}
+                                {display.composerDevice && (
+                                    <Tooltip title={t('connectedTotal', { count: devices.length })}>
+                                        {/* ⚠️ 窄屏只留图标：带数字的「1 / 0 / 0」宽 ~73px，手机上放不下。 */}
+                                        {mobile ? (
+                                            <IconButton size="small" aria-label={t('connectedTotal', { count: devices.length })} onClick={() => setDeviceDialog(true)}>
+                                                <MdiIcon name="mdi-laptop" size={18} />
+                                            </IconButton>
+                                        ) : (
+                                            <Button className="unified-composer__device" size="small" sx={{ color: 'text.secondary' }} startIcon={<MdiIcon name="mdi-laptop" size={16} />} onClick={() => setDeviceDialog(true)}>
+                                                {deviceStats.desktop} / {deviceStats.mobile} / {deviceStats.other}
+                                            </Button>
+                                        )}
+                                    </Tooltip>
+                                )}
+                                {/* ⚠️ 原「赞赏支持」金色闪动图标已换成木鱼（赞赏入口只剩「设置 → 关于」）：
+                                    点击敲击 → 特效 + 按需拉一句免费一言；网络不可达时只留敲击特效。 */}
+                                {display.composerMuyu && <MuyuButton />}
+                                {/* 调色板 / 快捷指令 / 深浅模式收进「⋯ 更多」菜单（2026-12-26） */}
+                                {moreItems.length > 0 && (
+                                    <>
+                                        <Tooltip title={t('more')}>
+                                            <IconButton size="small" aria-label={t('more')} onClick={(e) => setMoreAnchor(e.currentTarget)}>
+                                                <MdiIcon name="mdi-dots-horizontal" size={18} />
+                                            </IconButton>
+                                        </Tooltip>
+                                        <Menu
+                                            anchorEl={moreAnchor}
+                                            open={Boolean(moreAnchor)}
+                                            onClose={() => setMoreAnchor(null)}
+                                            anchorOrigin={{ vertical: 'top', horizontal: 'left' }}
+                                            transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+                                        >
+                                            {moreItems.map((item) => (
+                                                <MenuItem key={item.key} onClick={() => { setMoreAnchor(null); item.onClick(); }}>
+                                                    <ListItemIcon><MdiIcon name={item.icon} size={18} /></ListItemIcon>
+                                                    <ListItemText>{item.label}</ListItemText>
+                                                </MenuItem>
+                                            ))}
+                                        </Menu>
+                                    </>
+                                )}
+                            </Stack>
+                            {/* ⚠️ `ml: auto` 把发送推到最右；`whiteSpace: nowrap` + `flex: none` 保证它不被压窄折行 */}
+                            {canSend && (
+                                <Button
+                                    className="unified-composer__send"
+                                    variant="contained"
+                                    size="small"
+                                    disabled={sendDisabled}
+                                    onClick={sendAll}
+                                    startIcon={<MdiIcon name="mdi-send" size={16} />}
+                                    sx={{ whiteSpace: 'nowrap', flex: 'none', ml: 'auto' }}
+                                >
+                                    {t('send')}
+                                </Button>
+                            )}
                         </Box>
                     </Box>
-                )}
-
-                {/* 只有上传、没有文字输入框时：➕ 单独一行（没有输入框那行可以搭） */}
-                {!display.composerText && display.composerUpload && (
-                    <Box sx={{ order: 1, display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                        <Tooltip title={t(mobile ? 'addFilesShort' : 'addFiles', { keys: pasteKey })}>
-                            <IconButton
-                                size="small"
-                                aria-label={t('addFilesShort')}
-                                onMouseDown={(e) => e.preventDefault()}
-                                onClick={() => selectFileRef.current?.click()}
-                            >
-                                <MdiIcon name="mdi-plus" size={20} />
-                            </IconButton>
-                        </Tooltip>
-                    </Box>
-                )}
+                </Box>
 
                 {/* 已选文件（可删）。原来它挂在上传框下面；上传框删掉之后独立成一行。 */}
                 {display.composerUpload && send.files.length > 0 && (
@@ -371,121 +471,6 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                         </Typography>
                     </Box>
                 )}
-
-                {/* ⚠️ 页脚是**三列 grid**（对应 Vue 的 `minmax(0,1fr) auto minmax(0,1fr)`）：
-                    图标组占第 2 列 → 视觉居中；发送按钮占第 3 列 → 右对齐。
-                    ⚠️★ 第 3 列下限是 `max-content`（不是 0）：发送按钮被压窄时会把「发送」两字
-                    折成两行（实测 64×54，页脚撑到 63px）。固定成内容宽之后按钮不再变形。 */}
-                {/* ⚠️★ 页脚必须显式 `order: 5`。上面那几块用了 `order` 1/2/3 排顺序，
-                    而**没写 order 的元素默认是 0** —— 于是页脚会被排到它们**前面**（跑到输入区顶部）。
-                    凡是同容器里有元素用了 order，其余元素都要显式给值。 */}
-                <Box
-                    className="unified-composer__footer"
-                    // ⚠️ 页脚里所有按钮都**不抢输入框焦点**（不吃 mousedown 默认行为）
-                    onMouseDown={(e) => e.preventDefault()}
-                    sx={{
-                        order: 5,
-                        display: 'grid',
-                        gridTemplateColumns: 'minmax(0, 1fr) auto minmax(max-content, 1fr)',
-                        alignItems: 'center',
-                        gap: { xs: 1, sm: 1.5 },
-                        // ⚠️ 没有上分隔线（输入框自己的边框已经收口，再加一条线只是多一层）。
-                        pt: 1,
-                        mt: 1,
-                    }}
-                >
-                    <Stack className="unified-composer__footer-icons" direction="row" alignItems="center" justifyContent="center" spacing={{ xs: 0.25, sm: 0.5 }} sx={{ gridColumn: 2, minWidth: 0 }}>
-                    {/* 限额：点图标看完整说明（文本上限 / 文件上限），输入文字时在旁边显示剩余字符数。
-                        ⚠️ 放在这排图标的**第一个**（2026-12-26 用户要求）；它和后面的设备/颜色/快捷键是同一套「点开看详情」的语法。 */}
-                    {limitsEnabled && (
-                        <Tooltip title={t('composerLimitsTitle')}>
-                            <IconButton
-                                size="small"
-                                aria-label={showRemaining ? t('composerCharsLeft', { count: remaining }) : t('composerLimitsTitle')}
-                                onClick={(e) => setLimitsAnchor(e.currentTarget)}
-                                sx={{ gap: 0.25 }}
-                            >
-                                {/* ⚠️ 显示剩余数字时**不显示图标**（2026-12-26 用户要求）：两者只留一个 ——
-                                    空闲是 ⓘ，输入时变成数字，点开都是同一个限额弹层。 */}
-                                {showRemaining ? (
-                                    <Box component="span" sx={{ fontSize: 11, lineHeight: 1, fontVariantNumeric: 'tabular-nums', color: remainingColor }}>
-                                        {remaining}
-                                    </Box>
-                                ) : (
-                                    <MdiIcon name="mdi-information-outline" size={18} />
-                                )}
-                            </IconButton>
-                        </Tooltip>
-                    )}
-                    {display.composerDevice && (
-                        <Tooltip title={t('connectedTotal', { count: devices.length })}>
-                            {/* ⚠️ 窄屏只留图标：带数字的「1 / 0 / 0」宽 ~73px，手机上放不下
-                                （还要给限额文字和发送按钮让位）。点开仍是同一个设备列表弹窗。 */}
-                            {mobile ? (
-                                <IconButton size="small" aria-label={t('connectedTotal', { count: devices.length })} onClick={() => setDeviceDialog(true)}>
-                                    <MdiIcon name="mdi-laptop" size={18} />
-                                </IconButton>
-                            ) : (
-                                <Button className="unified-composer__device" size="small" sx={{ color: 'text.secondary' }} startIcon={<MdiIcon name="mdi-laptop" size={16} />} onClick={() => setDeviceDialog(true)}>
-                                    {deviceStats.desktop} / {deviceStats.mobile} / {deviceStats.other}
-                                </Button>
-                            )}
-                        </Tooltip>
-                    )}
-                    {/* ⚠️ 原「赞赏支持」金色闪动图标已换成木鱼（赞赏入口只剩「设置 → 关于」）：
-                        点击敲击 → 特效 + 按需拉一句免费一言；网络不可达时只留敲击特效。 */}
-                    {display.composerMuyu && <MuyuButton />}
-                    {display.composerPalette && (
-                        <Tooltip title={t('traditionalColors')}>
-                            <IconButton size="small" aria-label={t('traditionalColors')} onClick={() => setColorDialog(true)}>
-                                <MdiIcon name="mdi-palette-swatch" size={18} />
-                            </IconButton>
-                        </Tooltip>
-                    )}
-                    {display.composerShortcuts && (
-                        <Tooltip title={t('shortcuts')}>
-                            <IconButton size="small" aria-label={t('shortcuts')} onClick={() => setShortcutsDialog(true)}>
-                                <MdiIcon name="mdi-flash" size={18} />
-                            </IconButton>
-                        </Tooltip>
-                    )}
-                    {display.composerTheme && (
-                        <Tooltip title={themeToggleLabel}>
-                            <IconButton
-                                size="small"
-                                aria-label={themeToggleLabel}
-                                onClick={() => {
-                                    // ⚠️ 看**当前实际明暗**（`time` / `prefer` 下 `dark` 本身不是 enable/disable）：
-                                    // 只看 `dark === 'enable'` 会在跟随系统/定时模式里点一下没变化、得再点一下。
-                                    const state = useAppStore.getState();
-                                    useAppStore.setState({ dark: selectUseDark(state) ? 'disable' : 'enable' });
-                                }}
-                            >
-                                {/* 主流语义：图标画「点下去会切到哪种模式」——浅色时是月亮，深色时是太阳。 */}
-                                <MdiIcon name={isDark ? 'mdi-white-balance-sunny' : 'mdi-weather-night'} size={18} />
-                            </IconButton>
-                        </Tooltip>
-                    )}
-                    </Stack>
-                    {/* ⚠️ 发送按钮必须是**页脚 grid 的直接子项**（第 3 列、右对齐）——
-                        之前它被写在了上面那个居中图标 Stack 的**内部**，于是 `gridColumn` 完全失效，
-                        它被当成 flex 子项挤在图标排末尾（实测 centerPct 从 94% 变成 ~70%）。
-                        Vue 版实测：图标组 centerPct=50（正中）、发送按钮 centerPct=94（最右）。 */}
-                    {canSend && (
-                        <Button
-                            className="unified-composer__send"
-                            variant="contained"
-                            size="small"
-                            disabled={sendDisabled}
-                            onClick={sendAll}
-                            startIcon={<MdiIcon name="mdi-send" size={16} />}
-                            // ⚠️ `whiteSpace: nowrap` 不能省：窄屏被压窄时「发送」会折成两行（按钮变高、页脚跟着变高）。
-                            sx={{ whiteSpace: 'nowrap', gridColumn: 3, justifySelf: 'end' }}
-                        >
-                            {t('send')}
-                        </Button>
-                    )}
-                </Box>
 
                 <input
                     ref={selectFileRef}

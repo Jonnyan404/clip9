@@ -225,6 +225,7 @@
   "composerTextLimit": "Text limit: {limit} characters",
   "composerLimitsTitle": "Input limits",
   "composerCharsLeft": "{count} characters left",
+  "more": "More",
   "expandTextPreview": "Show full text",
   "collapseTextPreview": "Collapse text",
   "textPreviewTruncated": "Showing the first {limit} for now",

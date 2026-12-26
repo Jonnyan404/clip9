@@ -305,6 +305,7 @@
   "composerTextLimit": "テキスト上限 {limit} 文字",
   "composerLimitsTitle": "入力制限",
   "composerCharsLeft": "あと {count} 文字",
+  "more": "その他",
   "expandTextPreview": "すべて表示",
   "textPreviewTruncated": "プレビューは {limit} まで切り詰められています",
   "stickyDropHere": "離して追加",
