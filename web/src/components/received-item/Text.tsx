@@ -14,6 +14,7 @@ import {
     copyTextToClipboard, deviceLabel, errorMessage, formatTimestamp, isAutomationMessage, isLateMessage,
 } from '@/lib/util';
 import { MarkdownBody } from '@/components/MarkdownBody';
+import { LinkifiedText } from '@/components/LinkifiedText';
 import { MarkdownToggle } from '@/components/MarkdownToggle';
 import { SegmentWords } from '@/components/ui/SegmentWords';
 import { ShareLinkButton } from '@/components/ShareLinkButton';
@@ -229,7 +230,7 @@ export const ReceivedText = memo(function ReceivedText({ meta }: { meta: Receive
                                 ? <SegmentWords text={md.copyText} />
                                 : md.html
                                     ? <MarkdownBody html={md.html} />
-                                    : <div className="text-card__preview">{decodedContent}</div>}
+                                    : <div className="text-card__preview"><LinkifiedText text={decodedContent} /></div>}
                         </Box>
                     </>
                 )}

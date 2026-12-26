@@ -13,6 +13,7 @@ import {
 import { downloadFile as saveFileToDisk, fileUrl } from '@/services/file-url';
 import { openFromVisibleSet } from '@/stores/viewerStore';
 import { MarkdownBody } from '@/components/MarkdownBody';
+import { LinkifiedText } from '@/components/LinkifiedText';
 import { MarkdownToggle } from '@/components/MarkdownToggle';
 import { SegmentWords } from '@/components/ui/SegmentWords';
 import { ShareLinkButton } from '@/components/ShareLinkButton';
@@ -197,7 +198,7 @@ export function StickyNote({ meta }: { meta: ReceivedItem }) {
                         title={decodedContent}
                         onClick={onMdClick}
                     >
-                        {md.mode === 'zh.segment' ? <SegmentWords text={md.copyText} /> : md.html ? <MarkdownBody html={md.html} /> : decodedContent}
+                        {md.mode === 'zh.segment' ? <SegmentWords text={md.copyText} /> : md.html ? <MarkdownBody html={md.html} /> : <LinkifiedText text={decodedContent} />}
                     </div>
                 )}
                 {timestampLabel && <span className="sticky-note__time">{timestampLabel}</span>}
@@ -288,7 +289,7 @@ export function StickyNote({ meta }: { meta: ReceivedItem }) {
                             <div
                                 className={`sticky-note__reader-text${isLink ? ' sticky-note__text--link' : ''}${md.available ? ' sticky-note__reader-text--md' : ''}${md.leadsWithBlock ? ' sticky-note__reader-text--block' : ''}${md.html ? ' sticky-note__reader-text--rendered' : ''}`}
                             >
-                                {md.mode === 'zh.segment' ? <SegmentWords text={md.copyText} /> : md.html ? <MarkdownBody html={md.html} /> : decodedContent}
+                                {md.mode === 'zh.segment' ? <SegmentWords text={md.copyText} /> : md.html ? <MarkdownBody html={md.html} /> : <LinkifiedText text={decodedContent} />}
                             </div>
                         </div>
                     )}

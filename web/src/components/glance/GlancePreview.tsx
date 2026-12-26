@@ -11,6 +11,7 @@ import {
 } from '@/lib/util';
 import { downloadFile as saveFileToDisk, fileUrl } from '@/services/file-url';
 import { MarkdownBody } from '@/components/MarkdownBody';
+import { LinkifiedText } from '@/components/LinkifiedText';
 import { MarkdownToggle } from '@/components/MarkdownToggle';
 import { SegmentWords } from '@/components/ui/SegmentWords';
 import { ShareLinkButton } from '@/components/ShareLinkButton';
@@ -201,7 +202,7 @@ export function GlancePreview({ item, enableTaskToggle = false, inline = false, 
                     ) : md.html ? (
                         <MarkdownBody html={md.html} />
                     ) : (
-                        <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{content}</div>
+                        <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}><LinkifiedText text={content} /></div>
                     )}
                 </div>
             )}
