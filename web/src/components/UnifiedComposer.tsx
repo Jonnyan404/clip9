@@ -289,6 +289,8 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                             borderRadius: 3,
                             px: 0.5,
                             py: 0.5,
+                            // 容器查询：宽的时候六个图标全平铺；窄到放不下才把后三个收进「⋯」。
+                            containerType: 'inline-size',
                             '&:focus-within': { borderColor: 'primary.main' },
                         }}
                     >
@@ -406,11 +408,38 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                                 {/* ⚠️ 原「赞赏支持」金色闪动图标已换成木鱼（赞赏入口只剩「设置 → 关于」）：
                                     点击敲击 → 特效 + 按需拉一句免费一言；网络不可达时只留敲击特效。 */}
                                 {display.composerMuyu && <MuyuButton />}
-                                {/* 调色板 / 快捷指令 / 深浅模式收进「⋯ 更多」菜单（2026-12-26） */}
+                                {/* 调色板 / 快捷指令 / 深浅模式：**放得下就平铺**，窄到放不下（容器 < 300px）才收进「⋯」。
+                                    ⚠️ 两个方向同一组容器查询：optional 图标在窄时 display none，⋯ 按钮在宽时 display none。 */}
+                                {display.composerPalette && (
+                                    <Tooltip title={t('traditionalColors')}>
+                                        <IconButton size="small" aria-label={t('traditionalColors')} onClick={() => setColorDialog(true)} sx={{ '@container (max-width: 300px)': { display: 'none' } }}>
+                                            <MdiIcon name="mdi-palette-swatch" size={18} />
+                                        </IconButton>
+                                    </Tooltip>
+                                )}
+                                {display.composerShortcuts && (
+                                    <Tooltip title={t('shortcuts')}>
+                                        <IconButton size="small" aria-label={t('shortcuts')} onClick={() => setShortcutsDialog(true)} sx={{ '@container (max-width: 300px)': { display: 'none' } }}>
+                                            <MdiIcon name="mdi-flash" size={18} />
+                                        </IconButton>
+                                    </Tooltip>
+                                )}
+                                {display.composerTheme && (
+                                    <Tooltip title={themeToggleLabel}>
+                                        <IconButton size="small" aria-label={themeToggleLabel} onClick={toggleTheme} sx={{ '@container (max-width: 300px)': { display: 'none' } }}>
+                                            <MdiIcon name={isDark ? 'mdi-white-balance-sunny' : 'mdi-weather-night'} size={18} />
+                                        </IconButton>
+                                    </Tooltip>
+                                )}
                                 {moreItems.length > 0 && (
                                     <>
                                         <Tooltip title={t('more')}>
-                                            <IconButton size="small" aria-label={t('more')} onClick={(e) => setMoreAnchor(e.currentTarget)}>
+                                            <IconButton
+                                                size="small"
+                                                aria-label={t('more')}
+                                                onClick={(e) => setMoreAnchor(e.currentTarget)}
+                                                sx={{ display: 'none', '@container (max-width: 300px)': { display: 'inline-flex' } }}
+                                            >
                                                 <MdiIcon name="mdi-dots-horizontal" size={18} />
                                             </IconButton>
                                         </Tooltip>
