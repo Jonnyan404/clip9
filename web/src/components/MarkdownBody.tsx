@@ -26,6 +26,19 @@ export function MarkdownBody({ html }: { html: string }) {
         //    `fonts.ready` 之后重量一次。它是个 Promise，且在不支持的老 WebView 上是 undefined。
         void document.fonts?.ready.then(() => fitDisplayMathIn(root)).catch(() => {});
 
+        // 外链点击**不冒泡**：卡片/便签/时间线行本身有展开或选中的点击行为，
+        // 不拦的话点一个链接会顺手把卡片也展开/收起。
+        // ⚠️ 只拦「真的带 href 的 a」—— 被清洗掉 href 的（非 http(s) 协议）不该吃掉点击。
+        const onClick = (event: MouseEvent) => {
+            const target = event.target as Element | null;
+            const anchor = target && typeof target.closest === 'function' ? target.closest('a') : null;
+            if (!anchor || !anchor.getAttribute('href')) {
+                return;
+            }
+            event.stopPropagation();
+        };
+        root.addEventListener('click', onClick);
+
         // 容器宽度变了（旋转屏幕、拖窗口、切模式、便签列数变化）要重算。
         // ⚠️ 只看**宽度**：我们改 font-size 会改高度，拿高度当判据会和自己的缩放互相触发。
         let lastWidth = root.clientWidth;
@@ -39,7 +52,10 @@ export function MarkdownBody({ html }: { html: string }) {
         });
         observer.observe(root);
 
-        return () => observer.disconnect();
+        return () => {
+            root.removeEventListener('click', onClick);
+            observer.disconnect();
+        };
     }, [html]);
 
     return <div ref={rootRef} className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />;

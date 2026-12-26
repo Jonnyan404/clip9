@@ -572,7 +572,18 @@ window.addEventListener('message', (event) => {
   // ⚠️ 只认**那个 iframe** 发来的（同源的别的窗口、这份页面里再嵌的东西都不算）。
   if (!frame.contentWindow || event.source !== frame.contentWindow) return;
   const data = event.data;
-  if (!data || typeof data !== 'object' || data.type !== 'clip9:hello') return;
+  if (!data || typeof data !== 'object') return;
+  // 网页版里点了预览区的外链：WebView 打不开新标签页，交给系统浏览器。
+  // ⚠️ 这里先筛一次 http(s)，Rust 的 `open_external_link` 还会再用 `openable_url` 过一遍。
+  if (data.type === 'clip9:openExternal') {
+    if (typeof data.url === 'string' && /^https?:\/\//i.test(data.url)) {
+      invoke('open_external_link', { url: data.url }).catch((error) => {
+        console.error('opening external link failed:', error);
+      });
+    }
+    return;
+  }
+  if (data.type !== 'clip9:hello') return;
   spaReady = true;
   closeHello();
 });

@@ -6,8 +6,9 @@
  *   { type: 'clip9:room',  room: string }            → 切成这个房间（空串 = 公共房间）
  *   { type: 'clip9:theme', theme: 'dark' | 'light' } → 深浅色
  *   { type: 'clip9:ping' }                           → 探活
- * 页面 → 宿主（只在收到 ping 之后回一条）：
- *   { type: 'clip9:hello', protocol: number, room: string }
+ * 页面 → 宿主：
+ *   { type: 'clip9:hello', protocol: number, room: string }   （只在收到 ping 之后回一条）
+ *   { type: 'clip9:openExternal', url: string }               （点了预览区里的外链，见下）
  *
  * ⚠️★ `protocol` 是**协议版本**，它是宿主判断「这个页面能不能被消息驱动」的**第二条**判据：
  * 第一条是 `index.html` 里那个 `<meta name="clip9-web">`。两处一起改，别只改一处。
@@ -22,7 +23,7 @@ import { useAppStore } from '@/stores/appStore';
 import { useWebSocketStore } from '@/stores/wsStore';
 
 /** 宿主协议版本。⚠️ 改消息形状时要**一起**改 `index.html` 那个 meta 的 content。 */
-export const HOST_PROTOCOL = 1;
+export const HOST_PROTOCOL = 2;
 
 /**
  * 装上游消息通道。返回一个句柄（方便调试与测试；页面活到老，不需要卸）。
@@ -71,6 +72,21 @@ export function installHostBridge(): { protocol: number } | null {
                 break;
         }
     });
+
+    // 嵌入态（桌面端 iframe）里 WebView **打不开新标签页**：外链点击在**捕获阶段**拦下，
+    // 交给宿主用系统浏览器打开（宿主只放行 http/https，见 desktop 的 `open_external_link`）。
+    // ⚠️★ 必须用捕获：`MarkdownBody` 在冒泡阶段就 stopPropagation 了（不让卡片跟着展开），
+    //    挂在 document 冒泡上的监听永远收不到这个点击。
+    // ⚠️ 只接 http(s)：mailto 之类留给 WebView 自己处理（系统会调邮件客户端）。
+    document.addEventListener('click', (event) => {
+        const target = event.target as Element | null;
+        const anchor = target && typeof target.closest === 'function' ? target.closest('a') : null;
+        if (!anchor) return;
+        const href = (anchor.getAttribute('href') || '').trim();
+        if (!/^https?:/i.test(href)) return;
+        event.preventDefault();
+        post({ type: 'clip9:openExternal', url: href });
+    }, true);
 
     return { protocol: HOST_PROTOCOL };
 }

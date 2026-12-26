@@ -1293,6 +1293,21 @@ pub async fn open_release_page() -> Result<(), Msg> {
         .map_err(|reason| Msg::key("openLinkFailed").param("reason", reason))?
 }
 
+/// 打开网页版预览区里用户点的**外链**（2026-12-26）。
+///
+/// ⚠️ 网页版嵌在桌面端的 iframe 里，WebView 打不开新标签页 —— 页面把 `clip9:openExternal`
+///    发给宿主，由这里交给系统浏览器。
+/// ⚠️ 这是**唯一**一个接受页面传入 URL 的命令（前面两条刻意写死地址），所以闸门一样不能少：
+///    进来先过 [`openable_url`]（只放行 http/https、去空白、scheme 折小写），再交给 opener。
+///    页面上 DOMPurify 已经只留 http/https/mailto，这里是**第二道**，别因为「页面已经筛过」就省。
+#[tauri::command]
+pub async fn open_external_link(url: String) -> Result<(), Msg> {
+    let url = openable_url(&url)?;
+    tauri::async_runtime::spawn_blocking(move || open_in_system_browser(&url))
+        .await
+        .map_err(|reason| Msg::key("openLinkFailed").param("reason", reason))?
+}
+
 /// 交给系统 opener 之前的**最后一道**校验：只放行 `http(s)`。
 ///
 /// ⚠️ 地址现在是**我们自己拼的**（[`local_server_url`]，协议由证书决定），

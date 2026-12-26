@@ -24,10 +24,35 @@ import DOMPurify from 'dompurify';
  *        点击的调用点才开。
  */
 let allowCheckboxInteraction = false;
-let checkboxHookInstalled = false;
-function ensureCheckboxHook() {
-    if (checkboxHookInstalled) return;
+let hooksInstalled = false;
+
+/** 只让 http/https/mailto 成为**外链**；其它协议（data:/file: 等；javascript: 已被 DOMPurify 拦）摘掉 href。 */
+const EXTERNAL_LINK = /^(https?:|mailto:)/i;
+
+/**
+ * 外链：`target="_blank"` + `rel="noopener noreferrer nofollow"`，并给一个 `title` 显示完整地址。
+ * ⚠️★ DOMPurify 默认会剥掉 `target` —— 所以必须在 `afterSanitizeAttributes` 里补，
+ *    写进 marked 的 renderer 没用（清洗那一步就没了）。
+ * ⚠️ 不加 target 的后果：点一下**把整个 SPA 导航走**（桌面端是整个 iframe），房间/滚动全丢。
+ */
+function hardenLinks(node) {
+    if (node.tagName !== 'A') return;
+    const href = (node.getAttribute('href') || '').trim();
+    if (EXTERNAL_LINK.test(href)) {
+        node.setAttribute('target', '_blank');
+        node.setAttribute('rel', 'noopener noreferrer nofollow');
+        if (!node.getAttribute('title')) node.setAttribute('title', href);
+    } else {
+        node.removeAttribute('href');
+        node.removeAttribute('target');
+        node.removeAttribute('rel');
+    }
+}
+
+function ensureHooks() {
+    if (hooksInstalled) return;
     DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+        hardenLinks(node);
         if (!allowCheckboxInteraction) return;
         if (node.tagName === 'INPUT' && node.getAttribute('type') === 'checkbox') {
             // marked 给任务列表的复选框加 `disabled`；要能点就得摘掉。
@@ -35,11 +60,11 @@ function ensureCheckboxHook() {
             node.removeAttribute('disabled');
         }
     });
-    checkboxHookInstalled = true;
+    hooksInstalled = true;
 }
 
 export function renderMarkdownHtml(text, opts = {}) {
-    ensureCheckboxHook();
+    ensureHooks();
     const html = marked.parse(String(text || ''), { breaks: true, gfm: true });
     allowCheckboxInteraction = Boolean(opts.interactiveTasks);
     try {

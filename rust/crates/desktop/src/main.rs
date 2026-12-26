@@ -471,6 +471,8 @@ fn main() {
             // 但那是**两行同一件事**，改的时候只会改到其中一处（这次就差点漏掉）。
             commands::open_project_page,
             commands::open_release_page,
+            // 网页版里点的外链（2026-12-26）：iframe 里开不了新标签页，交给系统浏览器。
+            commands::open_external_link,
             commands::apply_settings,
             commands::autostart_enabled,
             commands::hotkey_registered,
