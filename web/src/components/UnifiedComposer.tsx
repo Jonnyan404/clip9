@@ -218,14 +218,23 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
         return t('otherDevice');
     };
 
-    // 限额信息：**纯数字、无文字**（`0/4096·256MB`），放进页脚第 1 列（图标行左侧）——
-    // 带「文本 / 文件」字样时 390 宽放不下，去掉文字后 73px，360 宽（可用 81px）也能放下。
-    // ⚠️ 文件大小去掉 `256 MB` 中间的空格：带空格是 83px，360 宽差 2px 放不下。
-    // 按各自开关取舍，都没有就不渲染。
-    const limitsLabel = [
-        display.composerText ? t('composerTextLimit', { current: send.text.length, limit: config.text.limit }) : '',
-        display.composerUpload ? t('fileSizeLimit', { limit: prettyFileSize(config.file.limit).replace(/\s+/g, '') }) : '',
-    ].filter(Boolean).join('·');
+    // 限额信息：**纯数字**（`0/4096` / `256MB`），做成两枚小 chip 分挂输入框**左右两侧**。
+    // ⚠️ 文件大小去掉 `256 MB` 中间的空格（窄屏省 10px）。按各自开关取舍，都没有就不渲染。
+    const textLimitLabel = display.composerText
+        ? t('composerTextLimit', { current: send.text.length, limit: config.text.limit })
+        : '';
+    const fileLimitLabel = display.composerUpload
+        ? t('fileSizeLimit', { limit: prettyFileSize(config.file.limit).replace(/\s+/g, '') })
+        : '';
+
+    const limitChipSx = {
+        flex: 'none',
+        height: 22,
+        bgcolor: 'background.default',
+        border: '1px solid',
+        borderColor: 'divider',
+        '& .MuiChip-label': { px: 1, fontSize: 11 },
+    } as const;
 
     return (
         <>
@@ -259,6 +268,10 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                         {/* 输入行：**边框把 ➕ 和输入框一起包住**（时间线模式也是同一个观感）——
                             TextField 改成 standard 并去掉下划线，边框统一画在这一层。
                             ⚠️ 聚焦时边框变主色，对应原来 outlined 输入框的聚焦态。 */}
+                        {/* 输入行：边框把 ➕ 和输入框一起包住；两枚限额 chip **旋转 90° 竖着贴在左右边框上**
+                            （中心正好落在边框线上，各占一半内一半外；左 `0/4096` 逆时针、右 `256MB` 顺时针）。
+                            ⚠️ 竖排的 chip 高度 = 文案宽度 + 内边距，比单行输入框（40px）高，上下会各探出几像素 ——
+                            在桌面端靠输入区的 padding 兜着，不会盖到别的东西。 */}
                         <Box
                             className="unified-composer__field"
                             sx={{
@@ -275,6 +288,22 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                                 '&:focus-within': { borderColor: 'primary.main' },
                             }}
                         >
+                            {textLimitLabel && (
+                                <Chip
+                                    size="small"
+                                    className="unified-composer__limit-chip unified-composer__limit-chip--left"
+                                    label={textLimitLabel}
+                                    sx={{ ...limitChipSx, position: 'absolute', left: 0, top: '50%', transform: 'translate(-50%, -50%) rotate(-90deg)', zIndex: 2 }}
+                                />
+                            )}
+                            {fileLimitLabel && (
+                                <Chip
+                                    size="small"
+                                    className="unified-composer__limit-chip unified-composer__limit-chip--right"
+                                    label={fileLimitLabel}
+                                    sx={{ ...limitChipSx, position: 'absolute', right: 0, top: '50%', transform: 'translate(50%, -50%) rotate(90deg)', zIndex: 2 }}
+                                />
+                            )}
                             {display.composerUpload && (
                                 <Tooltip title={t(mobile ? 'addFilesShort' : 'addFiles', { keys: pasteKey })}>
                                     <IconButton
@@ -331,7 +360,7 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
 
                 {/* 只有上传、没有文字输入框时：➕ 单独一行（没有输入框那行可以搭） */}
                 {!display.composerText && display.composerUpload && (
-                    <Box sx={{ order: 1 }}>
+                    <Box sx={{ order: 1, display: 'flex', alignItems: 'center', gap: 0.5 }}>
                         <Tooltip title={t(mobile ? 'addFilesShort' : 'addFiles', { keys: pasteKey })}>
                             <IconButton
                                 size="small"
@@ -342,6 +371,9 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                                 <MdiIcon name="mdi-plus" size={20} />
                             </IconButton>
                         </Tooltip>
+                        {fileLimitLabel && (
+                            <Chip size="small" className="unified-composer__limit-chip" label={fileLimitLabel} sx={limitChipSx} />
+                        )}
                     </Box>
                 )}
 
@@ -390,17 +422,6 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                         mt: 1,
                     }}
                 >
-                    {/* 限额：**纯数字纯文字**（`0/4096·256MB`），无边框无内边距，11px ——
-                        带「文本 / 文件」字样 134px 放不下，纯数字 73px，360 宽（可用 81px）刚好。
-                        ⚠️ 窄屏放不下时省略号截断（320 宽只剩 41px），不要换行撑高页脚。 */}
-                    {limitsLabel && (
-                        <Box
-                            className="unified-composer__limits"
-                            sx={{ gridColumn: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11, lineHeight: 1.2, color: 'text.secondary' }}
-                        >
-                            {limitsLabel}
-                        </Box>
-                    )}
                     <Stack className="unified-composer__footer-icons" direction="row" alignItems="center" justifyContent="center" spacing={{ xs: 0.25, sm: 0.5 }} sx={{ gridColumn: 2, minWidth: 0 }}>
                     {display.composerDevice && (
                         <Tooltip title={t('connectedTotal', { count: devices.length })}>
