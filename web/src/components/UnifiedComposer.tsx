@@ -72,6 +72,16 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
     const sendShortcutLabel = t('sendShortcutTip', { keys: isMac ? '⌘+Enter' : 'Ctrl+Enter' });
     const textareaPlaceholder = `${t('composerSlashHint')} ${sendShortcutLabel}`;
 
+    // ── 空态收起 ────────────────────────────────────────────────────────────
+    // 没在输入、没文字、没文件、没在上传 → 整块收成**一条单行**（[➕] 输入框 [发送]），
+    // 点一下输入框就展开成完整形态（限额行 / 上传框 / 页脚图标）。
+    // ⚠️★ 判据里**必须有 `focused`**：只看「有没有文字」的话，点了输入框还没打字时
+    //    既看不到上传提示也看不到上限，等于把「展开」这一步藏起来了。
+    // ⚠️ 只在 `composerText` 开着时收起 —— 关掉文字输入、只留上传框时收成一条只剩回形针的
+    //    窄条没有意义（那时上传框本身就是唯一的输入方式）。
+    const [focused, setFocused] = useState(false);
+    const compact = display.composerText && !focused && !send.text && send.files.length === 0 && !progress && !slashMenu;
+
     const handleSelectFiles = useCallback((files: File[]) => {
         if (!files.length) return;
         if (files.some((file) => !file.size)) {
@@ -223,7 +233,13 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
     return (
         <>
             <Box
-                className="unified-composer"
+                className={`unified-composer${compact ? ' is-compact' : ''}`}
+                onClick={(e) => {
+                    // 收起态整条都是「输入框的一部分」：点空白处也聚焦（点按钮不抢，交给按钮自己）。
+                    if (!compact) return;
+                    if ((e.target as HTMLElement).closest('button')) return;
+                    textareaRef.current?.focus();
+                }}
                 onDragEnter={(e) => { e.preventDefault(); setDragover(true); }}
                 onDragOver={(e) => { e.preventDefault(); setDragover(true); }}
                 onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragover(false); }}
@@ -240,43 +256,61 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                     border: 1,
                     borderColor: dragover ? 'primary.main' : 'transparent',
                     borderRadius: 4,
-                    p: { xs: 0.5, md: 1.5 },
+                    // 收起态是**横排**（输入框 + 右侧按钮）且上下各留 4px 就够；展开态才是竖排。
+                    p: compact ? 0.5 : { xs: 0.5, md: 1.5 },
                     display: 'flex',
-                    flexDirection: 'column',
+                    flexDirection: compact ? 'row' : 'column',
+                    alignItems: compact ? 'center' : 'stretch',
+                    gap: compact ? 1 : 0,
                     bgcolor: 'transparent',
                 }}
             >
                 {display.composerText && (
-                    <Box sx={{ order: isFilePrimary ? 3 : 1 }}>
+                    <Box sx={{ order: isFilePrimary ? 3 : 1, ...(compact ? { flex: 1, minWidth: 0 } : {}) }}>
                         {slashMenu && <ComposerSlashMenu items={SLASH_TEMPLATES as SlashTemplate[]} onPick={(item) => void insertSlashTemplate(item)} />}
                         {/* ⚠️★ 「全屏编辑」按钮的定位祖先只能是**输入框这一层**，不能是整个 Box。
                             `/` 模板菜单（`ComposerSlashMenu`）是普通流式元素，插在输入框**上面** ——
                             菜单一出现 Box 顶部就变成了菜单，`top: 4` 的按钮于是跑上去跟模板挤成一行
                             （2026-10-30 用户报的「模板显示时按钮跟模板一行了」）。
-                            锚在这一层之后，菜单显不显示它都贴着输入框右上角。 */}
+                            锚在这一层之后，菜单显不显示它都贴着输入框右上角。
+                            ⚠️ 收起态**不渲染**它：56px 高的单行里它会压在占位文字上。 */}
                         <Box sx={{ position: 'relative' }}>
-                            <Tooltip title={t('fullscreenEdit')}>
-                                <IconButton size="small" aria-label={t('fullscreenEdit')} sx={{ position: 'absolute', top: 4, right: 4, zIndex: 1 }} onClick={() => setTextFullscreen(true)}>
-                                    <MdiIcon name="mdi-fullscreen" size={18} />
-                                </IconButton>
-                            </Tooltip>
+                            {!compact && (
+                                <Tooltip title={t('fullscreenEdit')}>
+                                    {/* ⚠️ 按钮自己吃掉 mousedown 的默认行为（不抢输入框焦点）——
+                                        否则点它先 blur → 收起态把这块卸载 → click 落空，全屏窗打不开。 */}
+                                    <IconButton
+                                        size="small"
+                                        aria-label={t('fullscreenEdit')}
+                                        sx={{ position: 'absolute', top: 4, right: 4, zIndex: 1 }}
+                                        onMouseDown={(e) => e.preventDefault()}
+                                        onClick={() => setTextFullscreen(true)}
+                                    >
+                                        <MdiIcon name="mdi-fullscreen" size={18} />
+                                    </IconButton>
+                                </Tooltip>
+                            )}
                             <TextField
                                 inputRef={textareaRef}
                                 fullWidth
                                 multiline
-                                rows={isFilePrimary ? 1 : 3}
+                                minRows={1}
+                                maxRows={compact || isFilePrimary ? 1 : 4}
                                 value={send.text}
                                 placeholder={textareaPlaceholder}
                                 onChange={(e) => useAppStore.setState({ send: { ...useAppStore.getState().send, text: e.target.value } })}
                                 onKeyDown={onKeyDown}
                                 onInput={onTextareaInput}
                                 onCompositionEnd={onTextareaInput}
+                                onFocus={() => setFocused(true)}
+                                onBlur={() => setFocused(false)}
                             />
                         </Box>
                     </Box>
                 )}
 
-                {display.composerText && display.composerUpload && (
+                {/* ⚠️ 限额行只在**有文字**时出现：空输入时的「0/4096 · 文件 3MB」是一行 37px 的纯噪音。 */}
+                {!compact && display.composerText && display.composerUpload && send.text.length > 0 && (
                     <Stack direction="row" alignItems="center" spacing={1} sx={{ py: 0.5, order: 2 }}>
                         <Box sx={{ flex: 1, height: '1px', bgcolor: 'divider' }} />
                         <Typography variant="caption" color="text.secondary">
@@ -298,9 +332,12 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                     </Stack>
                 )}
 
-                {display.composerUpload && (
+                {/* 收起态下上传框收进页脚的回形针按钮（见下）—— 这里只在展开态出现。 */}
+                {!compact && display.composerUpload && (
                     <Box sx={{ order: isFilePrimary ? 1 : 3 }}>
                         <Box
+                            // ⚠️ 不抢焦点：点了它 → blur → 收起态把它自己卸载 → click 落空，文件框弹不出来。
+                            onMouseDown={(e) => e.preventDefault()}
                             onClick={() => selectFileRef.current?.click()}
                             sx={{
                                 display: 'flex',
@@ -349,18 +386,40 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                     这是引入 order 交换时踩的坑：凡是同容器里有元素用了 order，其余元素都要显式给值。 */}
                 <Box
                     className="unified-composer__footer"
+                    // ⚠️ 页脚里所有按钮都**不抢输入框焦点**（不吃 mousedown 默认行为）：
+                    //    点了按钮先 blur → 收起态把这排按钮卸载 → click 落空，等于点了没反应。
+                    onMouseDown={(e) => e.preventDefault()}
                     sx={{
                         order: 5,
-                        display: 'grid',
-                        gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
-                        alignItems: 'center',
-                        gap: 1.5,
-                        pt: 1,
-                        borderTop: 1,
-                        borderColor: 'divider',
-                        mt: 1,
+                        ...(compact
+                            ? {
+                                // 收起态：跟输入框同一行，只留「加文件 + 发送」，没有分隔线也没有上边距。
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 0.5,
+                                flexShrink: 0,
+                            }
+                            : {
+                                display: 'grid',
+                                gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
+                                alignItems: 'center',
+                                gap: 1.5,
+                                pt: 1,
+                                borderTop: 1,
+                                borderColor: 'divider',
+                                mt: 1,
+                            }),
                     }}
                 >
+                    {/* 收起态：上传入口从 40px 的虚线上传框收成一个 ➕ 按钮（拖拽/粘贴照旧可用）。 */}
+                    {compact && display.composerUpload && (
+                        <Tooltip title={t(mobile ? 'addFilesShort' : 'addFiles', { keys: pasteKey })}>
+                            <IconButton size="small" aria-label={t('addFilesShort')} onClick={() => selectFileRef.current?.click()}>
+                                <MdiIcon name="mdi-plus" size={20} />
+                            </IconButton>
+                        </Tooltip>
+                    )}
+                    {!compact && (
                     <Stack className="unified-composer__footer-icons" direction="row" alignItems="center" justifyContent="center" spacing={0.5} sx={{ gridColumn: 2, minWidth: 0 }}>
                     {display.composerDevice && (
                         <Tooltip title={t('connectedTotal', { count: devices.length })}>
@@ -404,12 +463,21 @@ export const UnifiedComposer = forwardRef<UnifiedComposerHandle>(function Unifie
                         </Tooltip>
                     )}
                     </Stack>
+                    )}
                     {/* ⚠️ 发送按钮必须是**页脚 grid 的直接子项**（第 3 列、右对齐）——
                         之前它被写在了上面那个居中图标 Stack 的**内部**，于是 `gridColumn` 完全失效，
                         它被当成 flex 子项挤在图标排末尾（实测 centerPct 从 94% 变成 ~70%）。
                         Vue 版实测：图标组 centerPct=50（正中）、发送按钮 centerPct=94（最右）。 */}
                     {canSend && (
-                        <Button className="unified-composer__send" variant="contained" size="small" disabled={sendDisabled} onClick={sendAll} startIcon={<MdiIcon name="mdi-send" size={16} />} sx={{ gridColumn: 3, justifySelf: 'end' }}>
+                        <Button
+                            className="unified-composer__send"
+                            variant="contained"
+                            size="small"
+                            disabled={sendDisabled}
+                            onClick={sendAll}
+                            startIcon={<MdiIcon name="mdi-send" size={16} />}
+                            sx={compact ? undefined : { gridColumn: 3, justifySelf: 'end' }}
+                        >
                             {t('send')}
                         </Button>
                     )}
