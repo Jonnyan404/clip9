@@ -112,7 +112,8 @@ export function PageToolbar({ variant = 'default' }: { variant?: string }) {
                     sx={isSide
                         ? { height: '100%', py: 1.5, px: 0.5 }
                         // ⚠️ 跟随当前模式的栅格（原来是写死的 1100，和任何模式都对不齐）
-                        : { maxWidth: 'var(--mode-max)', mx: 'auto', px: 2, py: 1 }}
+                        // ⚠️ 窄屏左右内边距收到 12px：给房间 chip 腾出显示房间名的宽度（390 宽刚好够「公共房间 124 ms」）。
+                        : { maxWidth: 'var(--mode-max)', mx: 'auto', px: { xs: 1.25, sm: 2 }, py: 1 }}
                 >
                     {/* 左侧：回公共房间 / 连接态 / 房间 chip
                         ⚠️★ 侧栏模式下**这一组也要竖排** —— 只改外层是不够的：
@@ -178,20 +179,21 @@ export function PageToolbar({ variant = 'default' }: { variant?: string }) {
                                 color="primary"
                                 // MUI 的 Chip 只有 filled / outlined（`tonal` 是 Vuetify 的），
                                 // 所以用主色的浅底补出那个观感 —— 房间名跟随主题色。
-                                sx={{ bgcolor: 'color-mix(in srgb, var(--mui-palette-primary-main) 12%, transparent)' }}
+                                // ⚠️ 允许被压缩（minWidth 0 + maxWidth 100%）：顶栏窄的时候
+                                // 先缩房间名（省略号），延迟数字不缩。
+                                sx={{ bgcolor: 'color-mix(in srgb, var(--mui-palette-primary-main) 12%, transparent)', minWidth: 0, maxWidth: '100%' }}
                                 onClick={actions.openPageQr}
                                 aria-label={`${room || t('publicRoom')} · ${t('showQrCode')}`}
                                 icon={<MdiIcon name={isProtected ? 'mdi-lock' : 'mdi-earth'} size={16} />}
                                 label={
-                                    <Stack direction="row" alignItems="center" spacing={0.75} sx={{ minWidth: 0 }}>
-                                        {/* ⚠️★ 窄屏（xs）且量到延迟时**只留延迟数字**（2026-12-26 用户要求）：
-                                            手机顶栏塞不下「房间名 + 延迟」，而延迟是这里最该看的东西。
-                                            房间名没丢 —— 点进去的弹窗标题就是它，aria-label 里也留着。
-                                            没量到延迟（断线 / 首拍未回）时退回显示房间名，不至于只剩一颗图标。 */}
+                                    <Stack direction="row" alignItems="center" spacing={0.5} sx={{ minWidth: 0 }}>
+                                        {/* ⚠️ 房间名**始终显示**，空间不够就省略号截断（2026-12-26 用户要求：
+                                            「还是显示房间名吧，空间不够就省略部分房间名」）。延迟数字 flex none 不缩。 */}
                                         <Box
                                             component="span"
                                             sx={{
-                                                display: connected && latency !== null ? { xs: 'none', sm: 'inline' } : 'inline',
+                                                flex: '0 1 auto',
+                                                minWidth: 0,
                                                 overflow: 'hidden',
                                                 textOverflow: 'ellipsis',
                                                 whiteSpace: 'nowrap',
@@ -201,7 +203,7 @@ export function PageToolbar({ variant = 'default' }: { variant?: string }) {
                                             {room || t('publicRoom')}
                                         </Box>
                                         {connected && latency !== null && (
-                                            <Box component="span" sx={{ color: latencyColor, fontWeight: 700, fontSize: 12 }}>
+                                            <Box component="span" sx={{ flex: 'none', color: latencyColor, fontWeight: 700, fontSize: 12, whiteSpace: 'nowrap' }}>
                                                 {`${Math.round(latency)} ms`}
                                             </Box>
                                         )}
@@ -214,7 +216,8 @@ export function PageToolbar({ variant = 'default' }: { variant?: string }) {
 
                     {/* 右侧：模式 / 房间 / 系统 三组
                         ⚠️ 与左侧同理：侧栏模式下必须竖排，否则这一组也会横向溢出。 */}
-                    <Stack direction={isSide ? 'column' : 'row'} alignItems="center" spacing={1.5}>
+                    {/* ⚠️ 窄屏三组之间的间距从 12px 收到 6px：同样是为了让房间 chip 能多显示几个字。 */}
+                    <Stack direction={isSide ? 'column' : 'row'} alignItems="center" spacing={{ xs: 0.5, sm: 1.5 }}>
                         {/* ⚠️★ 模式切换：侧栏模式下也收成**图标按钮**（与房间那颗同理）——
                             带标签的 chip 在 56px 的栏里会被裁掉，而「切模式」是这一栏里
                             最常用的东西之一，点不到等于整条栏废了。
