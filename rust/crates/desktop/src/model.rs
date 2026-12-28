@@ -346,6 +346,79 @@ pub struct ShareLinkView {
     /// 已经被打开过几次。
     pub visits: i64,
 }
+
+/// 页面看到的**自动更新状态**。
+///
+/// ⚠️ 它是 `snapshot` 的一部分（页面每 500ms 拉一次），所以**必须**是纯数据 ——
+/// 里面不能有 `AppHandle` 那类东西（那会让 `Snapshot` 不能 `Serialize`，也不能跨线程）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "phase", rename_all = "camelCase")]
+pub enum UpdatePhase {
+    /// **还没查过**（刚启动、用户一次都没点过「检查更新」）。
+    ///
+    /// ⚠️★ 它与 [`Self::UpToDate`] **必须分开**（2026-10-08）。
+    /// 合在一起的时候，界面只能把这一态说成「**已是最新**」—— 而那是一句
+    /// **没人核对过的话**：用户打开「关于与更新」，屏幕上写着「已是最新」，
+    /// 可他一次都没查过，那是客户端替他下的结论。
+    /// ⚠️ 也**不许**悄悄在这一态里替用户去查：那个请求是用户点出来的
+    ///（见 `commands.rs` 的 `update_check`），自动发的话他既不知道、
+    /// 也没法在断网的环境里关掉它。
+    Unchecked,
+    /// 查过、**确实已是最新**。
+    UpToDate,
+    /// 正在查（界面上要转个圈 —— 查一次要发一个网络请求）。
+    Checking,
+    /// 有新版可用，等用户点。
+    Available {
+        version: String,
+        /// 发布说明（`latest.json` 里的 `notes`）—— 直接来自 CHANGELOG 那一段。
+        #[serde(skip_serializing_if = "Option::is_none")]
+        notes: Option<String>,
+    },
+    /// 正在下载（`total` 为 `None` = 对面没给 `Content-Length`）。
+    Downloading {
+        version: String,
+        received: u64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        total: Option<u64>,
+    },
+    /// 下完装完了，**重启就生效**（macOS/Linux 上到这一步还没重启）。
+    Ready { version: String },
+    /// 用户跳过过这一版。
+    Skipped { version: String },
+    /// 上一次更新失败了 —— 把原因说出来（静默失败是这里最不该有的行为）。
+    ///
+    /// ⚠️★ 走 [`Msg`]（键 + 参数），**不是成文的句子** —— 判据 16 盯着这件事：
+    /// 写死一句中文的话，切到英文时它一个字都不会变。
+    /// `reason` 是**技术细节**（插件给的英文原文），当参数传 —— 与
+    /// `serverSpawnFailed` 那条同一个形状。
+    Failed { msg: Msg },
+}
+
+/// 一个进程的一拍。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProcSample {
+    /// CPU 占用（**百分比**）。`None` = 这一拍还量不出来（第一拍一定是）。
+    ///
+    /// ⚠️ 多核机器上可能 **> 100%**（一个进程吃满两个核就是 200）——
+    /// 别在界面上按 0–100 去画进度条。
+    pub cpu: Option<f32>,
+    /// 常驻内存（字节）。
+    pub rss: u64,
+}
+
+/// 页面看到的那一份。
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ResourceSample {
+    /// 壳自己。
+    pub client: Option<ProcSample>,
+    /// 内嵌的服务端。
+    ///
+    /// ⚠️★ **没在跑时是 `None`** —— 界面上显示 `—`，**不是 0%**。
+    /// 0% 读起来像「它在跑但很闲」，那是两回事。
+    pub server: Option<ProcSample>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -592,76 +665,4 @@ mod tests {
         assert_eq!(device_label(Some(&blank)), "");
         assert_eq!(device_label(None), "");
     }
-}
-
-/// 页面看到的**自动更新状态**。
-///
-/// ⚠️ 它是 `snapshot` 的一部分（页面每 500ms 拉一次），所以**必须**是纯数据 ——
-/// 里面不能有 `AppHandle` 那类东西（那会让 `Snapshot` 不能 `Serialize`，也不能跨线程）。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "phase", rename_all = "camelCase")]
-pub enum UpdatePhase {
-    /// **还没查过**（刚启动、用户一次都没点过「检查更新」）。
-    ///
-    /// ⚠️★ 它与 [`Self::UpToDate`] **必须分开**（2026-10-08）。
-    /// 合在一起的时候，界面只能把这一态说成「**已是最新**」—— 而那是一句
-    /// **没人核对过的话**：用户打开「关于与更新」，屏幕上写着「已是最新」，
-    /// 可他一次都没查过，那是客户端替他下的结论。
-    /// ⚠️ 也**不许**悄悄在这一态里替用户去查：那个请求是用户点出来的
-    ///（见 `commands.rs` 的 `update_check`），自动发的话他既不知道、
-    /// 也没法在断网的环境里关掉它。
-    Unchecked,
-    /// 查过、**确实已是最新**。
-    UpToDate,
-    /// 正在查（界面上要转个圈 —— 查一次要发一个网络请求）。
-    Checking,
-    /// 有新版可用，等用户点。
-    Available {
-        version: String,
-        /// 发布说明（`latest.json` 里的 `notes`）—— 直接来自 CHANGELOG 那一段。
-        #[serde(skip_serializing_if = "Option::is_none")]
-        notes: Option<String>,
-    },
-    /// 正在下载（`total` 为 `None` = 对面没给 `Content-Length`）。
-    Downloading {
-        version: String,
-        received: u64,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        total: Option<u64>,
-    },
-    /// 下完装完了，**重启就生效**（macOS/Linux 上到这一步还没重启）。
-    Ready { version: String },
-    /// 用户跳过过这一版。
-    Skipped { version: String },
-    /// 上一次更新失败了 —— 把原因说出来（静默失败是这里最不该有的行为）。
-    ///
-    /// ⚠️★ 走 [`Msg`]（键 + 参数），**不是成文的句子** —— 判据 16 盯着这件事：
-    /// 写死一句中文的话，切到英文时它一个字都不会变。
-    /// `reason` 是**技术细节**（插件给的英文原文），当参数传 —— 与
-    /// `serverSpawnFailed` 那条同一个形状。
-    Failed { msg: Msg },
-}
-
-/// 一个进程的一拍。
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ProcSample {
-    /// CPU 占用（**百分比**）。`None` = 这一拍还量不出来（第一拍一定是）。
-    ///
-    /// ⚠️ 多核机器上可能 **> 100%**（一个进程吃满两个核就是 200）——
-    /// 别在界面上按 0–100 去画进度条。
-    pub cpu: Option<f32>,
-    /// 常驻内存（字节）。
-    pub rss: u64,
-}
-
-/// 页面看到的那一份。
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct ResourceSample {
-    /// 壳自己。
-    pub client: Option<ProcSample>,
-    /// 内嵌的服务端。
-    ///
-    /// ⚠️★ **没在跑时是 `None`** —— 界面上显示 `—`，**不是 0%**。
-    /// 0% 读起来像「它在跑但很闲」，那是两回事。
-    pub server: Option<ProcSample>,
 }
