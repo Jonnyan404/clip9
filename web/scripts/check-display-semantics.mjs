@@ -218,10 +218,9 @@ ok(
 //   · 漏了 preventDefault   → 文件名照样落进输入框（就是用户报的那个 bug）；
 //   · 无条件 preventDefault → 纯文本粘贴被吞掉（「按了粘贴没反应」）。
 // 所以判的不是「有没有这一句」，而是**顺序**：拦的动作要落在「有文件」的判断之后、
-// 收文件之前。两个输入组件各有一份 onPaste，两份都要过。
+// 收文件之前。四个模式共用 UnifiedComposer 一个实现（2026-12-26 起）。
 const COMPOSERS = [
     { label: '主输入框', file: 'src/components/UnifiedComposer.tsx' },
-    { label: '便签输入框', file: 'src/components/sticky/StickyComposer.tsx' },
 ];
 for (const { label, file } of COMPOSERS) {
     const source = readFileSync(join(WEB, file), 'utf8');
