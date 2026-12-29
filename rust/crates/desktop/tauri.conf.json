@@ -35,7 +35,9 @@
     ],
     "macOS": {
       "files": {
-        "MacOS/clip9-server": "binaries/clip9-server"
+        "MacOS/clip9-server": "binaries/clip9-server",
+        "Resources/en.lproj/InfoPlist.strings": "macos/en.lproj/InfoPlist.strings",
+        "Resources/zh-Hans.lproj/InfoPlist.strings": "macos/zh-Hans.lproj/InfoPlist.strings"
       }
     },
     "linux": {

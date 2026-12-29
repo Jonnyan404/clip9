@@ -772,6 +772,19 @@ jobs:
             exit 1
           fi
 
+      # ⚠️★ macOS 上 Tauri 只会签它自己编的主程序，**不会**签通过 `bundle.macOS.files`
+      #    放进 Contents/MacOS 的 sidecar —— 而 `tauri.macos.conf.json` 里已经让 app
+      #    走 ad-hoc 签名（`signingIdentity: "-"`，见 issue #3 的本地网络授权问题）。
+      #    不先签 sidecar，`tauri build` 在签 app 那一步会报
+      #    `code object is not signed at all In subcomponent: …/clip9-server`。
+      - name: 给 macOS 的 sidecar 先做 ad-hoc 签名
+        if: startsWith(matrix.os, 'macos')
+        shell: bash
+        run: |
+          set -euo pipefail
+          codesign --force --sign - --options runtime rust/crates/desktop/binaries/clip9-server
+          codesign --verify --strict rust/crates/desktop/binaries/clip9-server
+
       # ★ 把 tag 里的版本号注进这次构建 —— **发布产物上唯一的版本真值**。
       #
       # ⚠️★ 为什么必须有这一步：版本号只住在 tag 里（`CHANGELOG.md` 开头那条纪律），
@@ -863,6 +876,26 @@ jobs:
           args: >-
             --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
             --config ${{ runner.temp }}/tauri-version.json
+
+      # ⚠️★ macOS 14+ 的「本地网络」授权看的是 **app 的 Info.plist + 签名**（issue #3）：
+      #    这里在产物上再验一次，而不是只信源码里的配置 —— 缺 key 或签名没绑住 Info.plist
+      #    时用户看到的仍然是 `No route to host (os error 65)`，而且只有真机才发现。
+      - name: 验证 macOS 产物的本地网络用途说明与签名
+        if: startsWith(matrix.os, 'macos')
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="rust/target/${{ matrix.target }}/release/bundle/macos/clip9.app"
+          desc="$(plutil -extract NSLocalNetworkUsageDescription raw "$app/Contents/Info.plist")"
+          [ -n "$desc" ] || { echo "::error::产物的 Info.plist 里没有 NSLocalNetworkUsageDescription"; exit 1; }
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign --verify --strict "$app/Contents/MacOS/clip9-server"
+          details="$(codesign -dv --verbose=4 "$app" 2>&1)"
+          case "$details" in
+            *"Info.plist entries="*) ;;
+            *) echo "::error::app 的签名没有绑定 Info.plist —— 本地网络授权仍会失败"; exit 1 ;;
+          esac
+          echo "macOS 产物检查通过：$desc"
 
       # ⚠️ 只收**能当 Release 资产的文件**：`.app` 是目录，当不了资产（它的内容在 dmg 里）。
       # ⚠️ 扩展名从文件名上取（`${f##*.}`），所以这里不写死 dmg/deb/AppImage 之外的清单，

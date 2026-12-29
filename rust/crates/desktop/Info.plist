@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- macOS 14+ 访问局域网地址（用户自己填的 clip9 服务端）要先过「本地网络」授权。
+         没有这一条时系统不会弹窗，直接拒绝 —— 症状是连局域网服务端报
+         `No route to host (os error 65)`，而 curl / 浏览器正常。
+         Tauri 会把这份 Info.plist 与它生成的默认那份合并（见 tauri-cli 的 info_plist 逻辑）。
+         中文界面用 macos/zh-Hans.lproj/InfoPlist.strings 里的本地化文案。 -->
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>clip9 needs access to your local network to connect to the clip9 server you configured.</string>
+</dict>
+</plist>

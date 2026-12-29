@@ -2008,6 +2008,81 @@ const pkgApk = read('openwrt/scripts/package-openwrt-apk.sh');
   if (problems.length) fail(label, problems.join('\n    '));
 }
 
+// ── 判据 19：macOS 桌面端带本地网络用途说明，且 app 走 ad-hoc 签名 ─────────────
+//
+// ⚠️★ 2026-12-29 issue #3：macOS 14+ 访问局域网要先过「本地网络」授权。没有
+//    `NSLocalNetworkUsageDescription` 时系统**不弹窗、直接拒绝** —— 用户看到的是
+//    `连不上：IO error: No route to host (os error 65)`，而同一台机器上 curl 正常。
+//    v0.6.0 的 macOS 包就是这样：Info.plist 里没有这条，而且主程序只被 linker 做了
+//    ad-hoc 签名（`Info.plist=not bound`），系统无法把它和授权关联。
+//
+// 这一条钉三处（改任意一处都会让问题悄悄回来）：
+//   ① `rust/crates/desktop/Info.plist` 里有非空的 `NSLocalNetworkUsageDescription`；
+//   ② `tauri.macos.conf.json` 里 `bundle.macOS.signingIdentity` 是 `-`（ad-hoc 签名
+//      会绑定 Info.plist；不写就回到 linker 签名，授权还是关联不上）；
+//   ③ `release.yml` 的 desktop job 在打包前先给 sidecar 做 ad-hoc 签名 —— 不签的话
+//      Tauri 签 app 时会报 `code object is not signed at all In subcomponent`；
+//   ④ 打包后在 macOS 产物上再验一次（Info.plist 的 key 在、`codesign --verify --deep`
+//      通过、签名绑住了 Info.plist）—— 只查源码配置会被「配置改了但没进产物」骗过。
+{
+  const label = 'macOS 桌面端带本地网络用途说明，且 app / sidecar 走 ad-hoc 签名';
+  const problems = [];
+
+  const plist = read('rust/crates/desktop/Info.plist');
+  if (plist === null) {
+    problems.push('读不到 `rust/crates/desktop/Info.plist` —— macOS 14+ 会静默拒绝局域网连接（issue #3）');
+  } else if (!/<key>\s*NSLocalNetworkUsageDescription\s*<\/key>/.test(plist)) {
+    problems.push('`Info.plist` 里没有 `NSLocalNetworkUsageDescription` —— macOS 14+ 不会弹本地网络授权，直接 EHOSTUNREACH');
+  } else {
+    const value = /<key>\s*NSLocalNetworkUsageDescription\s*<\/key>\s*<string>([^<]*)<\/string>/.exec(plist)?.[1]?.trim() ?? '';
+    if (!value) {
+      problems.push('`Info.plist` 里的 `NSLocalNetworkUsageDescription` 是空的 —— 系统会显示一句空白说明');
+    }
+  }
+
+  const macConfRaw = read('rust/crates/desktop/tauri.macos.conf.json');
+  if (macConfRaw === null) {
+    problems.push('读不到 `rust/crates/desktop/tauri.macos.conf.json` —— macOS 的 ad-hoc 签名配置没有落点');
+  } else {
+    try {
+      const conf = JSON.parse(macConfRaw);
+      const identity = conf?.bundle?.macOS?.signingIdentity;
+      if (identity !== '-') {
+        problems.push(
+          `\`tauri.macos.conf.json\` 的 \`bundle.macOS.signingIdentity\` 是 ${JSON.stringify(identity)}，不是 \`-\` —— ` +
+            '不显式做 ad-hoc 签名时主程序只有 linker 签名，`Info.plist=not bound`，本地网络授权关联不上（issue #3）',
+        );
+      }
+    } catch (error) {
+      problems.push(`\`tauri.macos.conf.json\` 解析不了：${error.message}`);
+    }
+  }
+
+  const desk = release === null ? null : jobBlock(release, 'desktop');
+  if (desk === null) {
+    problems.push('读不到 `release.yml` 的 `desktop` job');
+  } else {
+    const stepAt = /codesign\s+--force\s+--sign\s+-[^\n]*rust\/crates\/desktop\/binaries\/clip9-server/.test(desk)
+      ? desk.search(/codesign\s+--force\s+--sign\s+-[^\n]*rust\/crates\/desktop\/binaries\/clip9-server/)
+      : -1;
+    const buildAt = desk.indexOf('tauri-apps/tauri-action@');
+    if (stepAt < 0) {
+      problems.push('`desktop` job 里没有给 sidecar 做 ad-hoc 签名（`codesign --force --sign - …clip9-server`）—— Tauri 会报 code object is not signed at all');
+    } else if (buildAt >= 0 && stepAt > buildAt) {
+      problems.push('sidecar 签名排在 `tauri-action` 之后 —— 打包时 sidecar 还没签，Tauri 会直接失败');
+    }
+    const verifyAt = desk.indexOf('验证 macOS 产物的本地网络用途说明与签名');
+    if (verifyAt < 0) {
+      problems.push('`desktop` job 里没有在打包后验证 macOS 产物的 Info.plist / 签名');
+    } else if (buildAt >= 0 && verifyAt < buildAt) {
+      problems.push('macOS 产物验证排在 `tauri-action` 之前 —— 那时产物还没生成');
+    }
+  }
+
+  if (!problems.length) ok(label);
+  if (problems.length) fail(label, problems.join('\n    '));
+}
+
 // ── 输出 ────────────────────────────────────────────────────────────────────
 
 if (failures.length) {
