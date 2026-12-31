@@ -382,7 +382,8 @@ pub fn server_log(path: State<'_, std::path::PathBuf>) -> Result<ServerLogView, 
 /// | 稿子里的行 | 从哪来 |
 /// |---|---|
 /// | 版本 | **问那个二进制自己**（`clip9-server -v`，见 [`ServerProcess::version`]） |
-/// | 监听 | 配置里的 host（`client_host` 把 `0.0.0.0` 换成回环）+ **进程句柄的端口** |
+/// | 监听 | 配置里的**真实绑定** host（`0.0.0.0` 就显示 `0.0.0.0`）+ **进程句柄的端口** |
+/// | 本机访问 | 连接地址（绑定地址为 `0.0.0.0` / `::` 时换成回环）+ 同一个端口 |
 /// | 数据目录 | 客户端数据目录下的 `server/` |
 /// | 房间 / 条目 | **问服务端**（`GET /rooms`）—— 它没开「房间列表」时是 `None` |
 /// | 运行时长 | **我们起它的那个时刻**（不是我们起的就是 `None`） |
@@ -410,8 +411,16 @@ pub struct ServerStatusView {
     pub start_error: Option<Msg>,
     /// `0.1.0`。⚠️ 探不出来就是 `None`（界面显示 `—`）。
     pub version: Option<String>,
-    /// `127.0.0.1:9502`。⚠️ 稿子里就是 `host:port` 这个形状（**不带协议**）。
+    /// 配置里的**真实绑定地址**（`0.0.0.0:9502` / `127.0.0.1:9502`，不带协议）。
+    ///
+    /// ⚠️ 2026-12-31 改：原来这里放的是 `client_host(&host)`（`0.0.0.0` 被换成回环）——
+    ///    但界面那一行的标签是「监听」；显示 `127.0.0.1` 会让用户以为服务端只听了本机
+    ///    （用户反馈的困惑）。绑定地址与连接地址是两件事，分开报：
+    ///    `listen` 说真实绑定，下面的 `clientAddress` 说本机访问用的地址。
     pub listen: Option<String>,
+    /// 本机**连接**地址（`127.0.0.1:9502`；绑定地址是 `0.0.0.0` / `::` 时换成回环）。
+    /// 与 `listen` 同生共死（没有自带服务端时两者都是 `None`）。
+    pub client_address: Option<String>,
     pub data_dir: String,
     /// 服务端上的房间数。⚠️ `None` = **问不到**（房间列表没开 / 要密码 / 没在跑）。
     pub rooms: Option<usize>,
@@ -657,6 +666,7 @@ fn server_status_now(
             start_error: None,
             version: None,
             listen: None,
+            client_address: None,
             data_dir,
             rooms: None,
             entries: None,
@@ -679,6 +689,11 @@ fn server_status_now(
         start_error: process.last_start_error(),
         version: process.version(),
         listen: Some(format!(
+            "{}:{}",
+            crate::server_process::bind_host(&host),
+            process.port()
+        )),
+        client_address: Some(format!(
             "{}:{}",
             crate::server_process::client_host(&host),
             process.port()

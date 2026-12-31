@@ -709,7 +709,21 @@ pub fn client_url(host: &str, port: u16, prefix: &str, tls: bool) -> String {
     format!("{scheme}://{}:{port}{path}", client_host(host))
 }
 
-/// 配置里的 `host` → **客户端能用的主机名**（[`client_url`] 与界面上的「监听」那一行都用它）。
+/// 配置里的 `host` → **界面「监听」那一行要显示的真实绑定主机名**。
+///
+/// ⚠️ 2026-12-31 加：`client_host` 把 `0.0.0.0` 换成 `127.0.0.1` 是给**连接地址**用的；
+///    界面那一行写着「监听」，显示回环会让用户以为只听了本机（用户反馈）。
+///    两张表各司其职：`bind_host` 只取配置里第一个 host；空串按服务端的默认兜底
+///    （`resolve_hosts` 对空列表也是 `0.0.0.0`，见 `serve.rs`）。
+#[must_use]
+pub fn bind_host(host: &str) -> &str {
+    match host.split(',').next().unwrap_or_default().trim() {
+        "" => "0.0.0.0",
+        other => other,
+    }
+}
+
+/// 配置里的 `host` → **客户端能用的主机名**（[`client_url`] 与界面上的「本机访问」那一行都用它）。
 ///
 /// ⚠️ 配置里 host 允许写逗号分隔的一串（`resolve_hosts` 收），取第一个就够。
 /// ⚠️ IPv6 的字面量要带方括号才是合法的 URL 主机（`[::1]`）。
@@ -923,6 +937,15 @@ mod tests {
         assert_eq!(config_port(&config_path(&data)), Some(port));
 
         server.stop().expect("停");
+    }
+
+    /// 界面「监听」那一行显示的是**配置里的真实绑定地址**（不是连接用的回环）。
+    #[test]
+    fn the_listen_row_shows_the_configured_bind_address() {
+        assert_eq!(bind_host("0.0.0.0"), "0.0.0.0");
+        assert_eq!(bind_host("0.0.0.0,::1"), "0.0.0.0");
+        assert_eq!(bind_host(" 192.168.1.9 "), "192.168.1.9");
+        assert_eq!(bind_host(""), "0.0.0.0");
     }
 
     /// ⚠️★ 拼给用户看的连接地址：**绑定地址要换成回环、端口用进程那个、前缀要带上**。

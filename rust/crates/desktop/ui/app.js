@@ -3710,7 +3710,10 @@ async function refreshServerState() {
 
   // `.kv` 五行 —— **逐行对着稿子**。
   el('srv-version').textContent = status.version || '—';
+  // ⚠️ 监听 = 真实绑定地址；本机访问 = 连接地址（绑定为 0.0.0.0 时换成回环）。
+  //    两行分开画，别再把回环塞进「监听」（见 ServerStatusView::listen 的注释）。
   el('srv-listen').textContent = status.listen || '—';
+  el('srv-client').textContent = status.clientAddress || '—';
   el('srv-data').textContent = status.dataDir;
   el('srv-rooms').textContent = status.rooms === null || status.rooms === undefined
     ? '—'

@@ -477,6 +477,7 @@
       '客户端版本': 'Client version',
       '项目地址': 'Project URL',
       '监听': 'Listening',
+      '本机访问': 'Local access',
       '数据目录': 'Data dir',
       '房间 / 条目': 'Rooms / entries',
       '运行时长': 'Uptime',
