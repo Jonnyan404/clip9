@@ -1323,6 +1323,45 @@ pub async fn open_external_link(url: String) -> Result<(), Msg> {
         .map_err(|reason| Msg::key("openLinkFailed").param("reason", reason))?
 }
 
+/// 重新开始所有房间的下行连接（界面「重试」按钮）。
+///
+/// ⚠️ 连接失败并**停止自动重试**之后，用户需要一个明确的重来入口：
+/// 不提供的话，界面只能停在「已断开」，改完权限/地址也无法恢复，除非重启客户端。
+#[tauri::command]
+pub fn retry_connection(runtime: State<'_, Arc<Runtime>>) {
+    runtime.restart_receiver();
+}
+
+/// 打开 macOS 的「本地网络」授权面板。
+///
+/// ⚠️ 只有 macOS 有这一页，所以页面上也只在那时显示这颗按钮；其它平台
+/// 仍会得到一条明确的错误（而不是点了没反应）。
+#[tauri::command]
+pub async fn open_local_network_settings() -> Result<(), Msg> {
+    #[cfg(target_os = "macos")]
+    {
+        const URL: &str =
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork";
+        tauri::async_runtime::spawn_blocking(move || open_system_url(URL))
+            .await
+            .map_err(|reason| Msg::key("openLinkFailed").param("reason", reason))?
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Err(Msg::key("localNetworkSettingsUnsupported"))
+    }
+}
+
+/// 把任意系统 URL 交给 `open`（只给**写死的**常量用，不接页面传来的地址）。
+#[cfg(target_os = "macos")]
+fn open_system_url(url: &str) -> Result<(), Msg> {
+    child_process::hidden("open")
+        .arg(url)
+        .spawn()
+        .map(|_| ())
+        .map_err(|reason| Msg::key("openLinkFailed").param("reason", reason))
+}
+
 /// 交给系统 opener 之前的**最后一道**校验：只放行 `http(s)`。
 ///
 /// ⚠️ 地址现在是**我们自己拼的**（[`local_server_url`]，协议由证书决定），

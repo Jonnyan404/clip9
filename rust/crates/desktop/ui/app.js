@@ -2676,6 +2676,30 @@ function renderDevices(state) {
   host.append(h('span', null, t('{n} 台在线', { n: devices.length })));
 }
 
+/** 连接失败并**停止自动重试**后的常驻错误条。
+ *
+ * ⚠️★ 与 `#notice` 那 3 秒提示是两件事：那条是「刚刚发生的事」，这条是
+ * 「现在连不上，而且已经不再自己重试」。原因一直留着，并给两个动作 ——
+ * 重试 / （macOS 且看起来是本地网络问题时）打开本地网络设置。
+ *
+ * ⚠️ 还在自动重试时 `failed === false`，这里不出现：原因仍在设备行里，
+ * 这时再催用户「重试」反而多余。
+ */
+function renderConnectionFailure(state) {
+  const bar = el('connfail');
+  const room = state.rooms[state.selected];
+  const conn = room?.connection;
+  const failed = !!(conn && conn.failed);
+  bar.hidden = !failed;
+  if (!failed) return;
+  el('connfail-text').textContent = say(conn.text);
+  // ⚠️ 只有 macOS 有「本地网络」授权面板，且原因得真的是路由/权限那一类；
+  // 401、端口拒绝这些打开那个面板帮不上忙。
+  const localNetwork = state.platform === 'macos' && conn.localNetwork === true;
+  el('connfail-localnet').hidden = !localNetwork;
+  el('connfail-hint').hidden = !localNetwork;
+}
+
 /** 整个界面。⚠️ 「有没有房间」也要画出来 —— 半个状态是骗人的。 */
 /* ── 「本地服务端」页的资源占用（2026-10-07）─────────────────────────────
  *
@@ -2891,6 +2915,7 @@ function render(state) {
   renderRooms(state);
   renderTimeline(state);
   renderDevices(state);
+  renderConnectionFailure(state);
   // ⚠️ iframe 的地址要跟着**当前房间**走，而房间只在快照里 —— 所以对齐放在渲染这一拍
   //    （`syncSpa` 自己只在真变了时才动 `src`）。
   //    ⚠️ `lastState` 的赋值**在别处**（`tick` / 换语种那两条路要用它），这里不碰。
@@ -3272,6 +3297,18 @@ el('view-list').addEventListener('click', () => setMainView('timeline'));
 el('view-web').addEventListener('click', () => {
   // ⚠️ 地址的对齐就在 `applyView` 末尾那条（它也要服务启动时的那一次），这里不重复调。
   setMainView('spa');
+});
+
+el('connfail-retry').addEventListener('click', () => {
+  invoke('retry_connection')
+    .finally(refreshNow)
+    .catch((error) => showNotice('error', t('重试失败：{error}', { error: errorText(error) })));
+});
+
+el('connfail-localnet').addEventListener('click', () => {
+  invoke('open_local_network_settings').catch((error) => {
+    showNotice('error', t('打不开系统设置：{error}', { error: errorText(error) }));
+  });
 });
 
 /* ── 桌面端自己的输入框藏不藏（2026-09-29）───────────────────────────

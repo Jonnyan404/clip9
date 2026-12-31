@@ -182,6 +182,18 @@ pub struct ConnectionView {
     pub latency: LatencyView,
     /// 在线设备（**含本机**）。⚠️ 空 = **还不知道**，不是「一台都没有」。
     pub devices: Vec<DeviceView>,
+
+    /// 连接**失败并且不会再自动重试**。
+    ///
+    /// ⚠️ 这时原因已经留在 `text` 上；界面用这个字段决定要不要把原因
+    /// 放到一条常驻错误条里，并给出「重试 / 打开系统设置」两个动作。
+    pub failed: bool,
+
+    /// 失败原因看起来是**本地网络权限/路由**问题（macOS 的 `No route to host`）。
+    ///
+    /// ⚠️ 只在 `failed` 为真时有意义。界面据此才显示「打开本地网络设置」——
+    /// 401、端口拒绝这类失败打开那个面板帮不上忙，只会把人引到错的地方。
+    pub local_network: bool,
 }
 
 impl Default for ConnectionView {
@@ -194,6 +206,8 @@ impl Default for ConnectionView {
             latest_id: None,
             latency: Latency::Unknown.into(),
             devices: Vec::new(),
+            failed: false,
+            local_network: false,
         }
     }
 }
@@ -299,6 +313,11 @@ pub struct Snapshot {
     /// ⚠️★ **只在「设置 → 关于」那一页可见时才有值**（见 `resources` 模块头）——
     /// 它是这个应用唯一会「白耗电」的地方，所以那半边的开关由页面控制。
     pub resources: ResourceSample,
+    /// 当前平台（`std::env::consts::OS`：`macos` / `windows` / `linux` / …）。
+    ///
+    /// ⚠️ 给界面判断某条提示/按钮是不是只对 macOS 有意义（例如「打开本地网络设置」）。
+    /// 平台在进程生命周期内不会变，所以它**不参与**版本号前进判断。
+    pub platform: &'static str,
     /// 快照内容的**单调版本号** —— 界面**只用它**判断「要不要重画」。
     ///
     /// ⚠️★ 它把「哪些字段参与判定」从**页面**搬到了**这里**。原先的做法是页面拿
@@ -489,7 +508,36 @@ fn connection_view(inner: &Inner, room: &Room) -> ConnectionView {
         }
         .into(),
         devices,
+        failed: status.failed,
+        local_network: status.failed && mentions_local_network(&status.text),
     }
+}
+
+/// 失败原因里有没有「本机到局域网的路由/权限」那一类原话。
+///
+/// ⚠️ 只认**系统给的原文**（`No route to host` / `os error 65` / `HostUnreachable`）——
+/// 那是 macOS 本地网络授权被拒时的实际错误。别把「连不上」泛化成这一条：
+/// 401、端口拒绝、DNS 失败都不该把人引到「本地网络」设置里。
+fn mentions_local_network(msg: &Msg) -> bool {
+    fn walk(value: &clip9_client::ParamValue) -> bool {
+        match value {
+            clip9_client::ParamValue::One(text) => mentions_local_network_text(text),
+            clip9_client::ParamValue::Many(items) => items.iter().any(walk),
+            clip9_client::ParamValue::Msg(inner) => {
+                mentions_local_network(inner) || inner.params.values().any(walk)
+            }
+        }
+    }
+    msg.params.values().any(walk)
+}
+
+fn mentions_local_network_text(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    lower.contains("no route to host")
+        || lower.contains("os error 65")
+        || lower.contains("hostunreachable")
+        || lower.contains("network is unreachable")
+        || lower.contains("os error 51")
 }
 
 /// 全部内存状态。
@@ -655,6 +703,7 @@ impl Store {
             max_bytes: MAX_BYTES_PER_ROOM,
             update: inner.update.clone(),
             resources: inner.resources.clone(),
+            platform: std::env::consts::OS,
             version: inner.version,
         }
     }
@@ -1431,6 +1480,7 @@ impl Inner {
                 text: Msg::key("connectingTo").param("room", &name),
                 latest_id: None,
                 room: Some(name),
+                failed: false,
             },
             ReceiverStatus::Connected { latest_id, .. } => StatusView {
                 kind: "on",
@@ -1439,12 +1489,14 @@ impl Inner {
                 text: Msg::key("connected"),
                 latest_id: Some(latest_id),
                 room: None,
+                failed: false,
             },
             ReceiverStatus::NoWatermark => StatusView {
                 kind: "warn",
                 text: Msg::key("serverTooOldNoWatermark"),
                 latest_id: None,
                 room: None,
+                failed: false,
             },
             // ⚠️★ 「连上了，但历史取不到」—— **不是** `off`：连接是好的、实时照常在收，
             // 只是列表可能是空的。⚠️ `warn` 在那个「这条连接算不算活着」的判据里**算活着**
@@ -1456,12 +1508,16 @@ impl Inner {
                 text: Msg::key("connectedButHistoryFailed").param_msg("reason", reason),
                 latest_id: Some(latest_id),
                 room: None,
+                failed: false,
             },
-            ReceiverStatus::Disconnected { reason } => StatusView {
+            ReceiverStatus::Disconnected { reason, retrying } => StatusView {
                 kind: "off",
                 text: Msg::key("disconnectedWithReason").param_msg("reason", reason),
                 latest_id: None,
                 room: None,
+                // ⚠️ `retrying == true` 时原因也留着，但**不放进常驻错误条**：
+                // 自动重试还在进行，这时催用户「重试 / 打开系统设置」是多余的。
+                failed: !retrying,
             },
         });
         // 「这条连接给界面看的样子变了没有」——三处任一变了都算（见函数头的注释）。
@@ -2122,6 +2178,7 @@ mod tests {
                 // ⚠️ 测试里的「服务端说的那句话」用 `verbatim` 造 —— 与
                 // `receiver::apply_entry` 真遇到 401 时的形状一样（那是外来文本，不翻）。
                 reason: Msg::verbatim("HTTP 401：需要认证令牌"),
+                retrying: false,
             }),
         });
         store.apply_update(ReceiverUpdate {
@@ -2483,6 +2540,7 @@ mod tests {
         store.apply_update(from_work(ReceiverEvent::Status(
             ReceiverStatus::Disconnected {
                 reason: Msg::verbatim("断了"),
+                retrying: false,
             },
         )));
         assert!(
@@ -2513,6 +2571,7 @@ mod tests {
         store.apply_update(from_work(ReceiverEvent::Status(
             ReceiverStatus::Disconnected {
                 reason: Msg::verbatim("断了"),
+                retrying: false,
             },
         )));
         assert_eq!(
@@ -2610,6 +2669,54 @@ mod tests {
         );
     }
 
+    /// 自动重试**用尽**才把失败放进常驻提示条；还在重试时原因留在连接状态里，
+    /// 但不催用户手动重试。
+    #[test]
+    fn only_a_stopped_connection_is_flagged_as_failed() {
+        let (_dir, store) = temp_store();
+        store.apply_update(from_work(ReceiverEvent::Status(
+            ReceiverStatus::Disconnected {
+                reason: Msg::verbatim("连不上"),
+                retrying: true,
+            },
+        )));
+        let retrying = connection(&store, 1);
+        assert_eq!(retrying.kind, "off");
+        assert!(!retrying.failed, "还在自动重试，不该放常驻失败条");
+
+        store.apply_update(from_work(ReceiverEvent::Status(
+            ReceiverStatus::Disconnected {
+                reason: Msg::verbatim("连不上"),
+                retrying: false,
+            },
+        )));
+        let stopped = connection(&store, 1);
+        assert!(stopped.failed, "停止重试后才该有常驻失败条");
+        assert!(stopped.text.key == "disconnectedWithReason");
+    }
+
+    /// 提示条里的「打开本地网络设置」只应该在**真像权限/路由错误**时出现：
+    /// 401、端口拒绝这些都是别的问题，按钮出现在那会把人往错的方向指。
+    #[test]
+    fn local_network_hint_only_for_unreachable_errors() {
+        let refused = Msg::key("connectFailed").param("reason", "Connection refused (os error 61)");
+        assert!(!mentions_local_network(&refused));
+
+        let unreachable =
+            Msg::key("connectFailed").param("reason", "IO error: No route to host (os error 65)");
+        assert!(mentions_local_network(&unreachable));
+
+        // 失败原因是嵌进去的另一句话（`disconnectedWithReason` 的形状）。
+        let nested = Msg::key("disconnectedWithReason").param_msg(
+            "reason",
+            Msg::key("connectFailed").param("reason", "No route to host"),
+        );
+        assert!(mentions_local_network(&nested));
+
+        let auth = Msg::key("connectNeedsCredentials").param("detail", "HTTP 401");
+        assert!(!mentions_local_network(&auth));
+    }
+
     /// 断线要带原因（界面上不能只写「没连上」—— 用户需要知道是密码错了还是地址错了）。
     #[test]
     fn a_disconnect_keeps_the_reason() {
@@ -2617,6 +2724,7 @@ mod tests {
         store.apply_update(from_work(ReceiverEvent::Status(
             ReceiverStatus::Disconnected {
                 reason: Msg::verbatim("未授权"),
+                retrying: false,
             },
         )));
         let snapshot = store.snapshot();
@@ -3210,6 +3318,7 @@ mod tests {
         let disconnected = || {
             ReceiverEvent::Status(ReceiverStatus::Disconnected {
                 reason: Msg::verbatim("测试"),
+                retrying: false,
             })
         };
         assert_bumps(

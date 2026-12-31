@@ -473,6 +473,8 @@ fn main() {
             commands::open_release_page,
             // 网页版里点的外链（2026-12-26）：iframe 里开不了新标签页，交给系统浏览器。
             commands::open_external_link,
+            commands::retry_connection,
+            commands::open_local_network_settings,
             commands::apply_settings,
             commands::autostart_enabled,
             commands::hotkey_registered,

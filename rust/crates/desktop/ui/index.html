@@ -1431,6 +1431,20 @@ table.ra td input[type='checkbox'] { margin: 0; }
 .notice.ok { background: color-mix(in srgb, var(--ok) 12%, transparent); }
 .notice.error { background: color-mix(in srgb, var(--danger) 12%, transparent); }
 .notice.warn { background: var(--sidebar-hover); color: var(--text-2); }
+
+/* 连接失败并停止自动重试：**常驻**，不是 #notice 那种 3 秒消失的提示。
+   原因要一直看得见，两个动作要能点。 */
+.connfail {
+    flex: none; display: flex; align-items: center; gap: 10px;
+    padding: 6px var(--pane-pad-x); font-size: 11.5px;
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--danger) 12%, transparent);
+    color: var(--text);
+}
+.connfail .cf-text { flex: 1; min-width: 0; word-break: break-word; }
+.connfail .cf-note { margin-left: 6px; color: var(--danger); }
+.connfail .cf-hint { margin-top: 3px; color: var(--text-2); }
+.connfail .cf-act { display: flex; gap: 6px; flex: none; }
 .problems {
     margin: 0 10px 8px; padding: 6px 8px; border-radius: 6px; font-size: 11px;
     line-height: 1.5; color: var(--warn);
@@ -1551,6 +1565,20 @@ table.ra td input[type='checkbox'] { margin: 0; }
             </div>
 
             <div class="notice" id="notice" hidden></div>
+            <!-- ⚠️★ 连接失败并**停止自动重试**后常驻这一条（不是 3 秒就跑的 `#notice`）：
+                 原因必须留在屏幕上，而且带「重试 / 打开系统设置」两个动作。
+                 还在自动重试时 `failed=false`，这里不出现（原因仍在设备行里）。 -->
+            <div class="connfail" id="connfail" hidden>
+                <div class="cf-text">
+                    <span id="connfail-text"></span>
+                    <span class="cf-note" data-i18n="已停止自动重试">已停止自动重试</span>
+                    <div class="cf-hint" id="connfail-hint" hidden data-i18n="如果 macOS 的本地网络授权被拒绝，请到 系统设置 → 隐私与安全性 → 本地网络 打开 clip9 的权限，然后点重试。">如果 macOS 的本地网络授权被拒绝，请到 系统设置 → 隐私与安全性 → 本地网络 打开 clip9 的权限，然后点重试。</div>
+                </div>
+                <div class="cf-act">
+                    <button class="btn" id="connfail-retry" type="button" data-i18n="重试">重试</button>
+                    <button class="btn" id="connfail-localnet" type="button" hidden data-i18n="打开本地网络设置">打开本地网络设置</button>
+                </div>
+            </div>
             <div class="tl" id="timeline"></div>
             <!-- 「网页」那个视图。⚠️ 地址**不在这里写死** —— 它是**当前房间**配的那台服务端
                  （`RoomView.server`），端口 / 路径前缀 / 协议都是运行时才知道的，

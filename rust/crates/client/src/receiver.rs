@@ -434,8 +434,12 @@ pub enum ReceiverStatus {
     /// 却还在收消息；`load_history` 的文档注释本来就写着「失败不算致命…不该让整个下行断掉」，
     /// 那条注释与当时的实现是**相反**的（2026-09-27 修）。
     HistoryUnavailable { latest_id: i32, reason: Msg },
-    /// 断了（附原因），`retrying` = 会不会自动重连。
-    Disconnected { reason: Msg },
+    /// 断了（附原因）。
+    ///
+    /// ⚠️★ `retrying` = 还会不会再自动重连。**界面的失败提示靠它决定要不要提供
+    /// 「重试 / 打开系统设置」**：一直自动重试的话，用户只能看着「正在连接」
+    /// 反复刷掉原因，既不知道卡在哪，也没有可操作的动作。
+    Disconnected { reason: Msg, retrying: bool },
 }
 
 /// 房间的**往返延迟**（设计稿 `desktop-client.md` §4.3）。
@@ -477,6 +481,15 @@ const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 
 const RECONNECT_BASE: Duration = Duration::from_secs(1);
 const RECONNECT_MAX: Duration = Duration::from_secs(30);
+
+/// 连续连不上时**最多试几次**，到点就停下来，把原因留在界面上由用户决定下一步。
+///
+/// ⚠️★ 这里的「连不上」是**还没建立连接**就失败（地址/权限/端口），不是连上之后
+/// 掉线 —— 后者已经成功过一次，按正常重连处理（见 `run_room` 的 `connected`）。
+/// ⚠️ 没有上限的话，macOS 本地网络权限被拒之后界面会每 30 秒把「已断开」刷成
+/// 「正在连接」，用户永远看不到失败原因，也没有「打开系统设置 / 重试」的落点。
+/// 5 次 = 1 + 2 + 4 + 8 秒的退避，足够熬过一次服务端重启；再失败就交给人。
+const MAX_CONNECT_ATTEMPTS: u32 = 5;
 
 /// 应用层 ping 的间隔（§4.3）。
 ///
@@ -815,7 +828,45 @@ pub fn spawn_receiver(
     ReceiverHandle { tasks }
 }
 
+/// 实锤一次连接失败之后：下一个「连不上」预算值 + 还要不要继续自动重试。
+///
+/// ⚠️ `connected == true` 表示这次已经收到过 `config`（连上过，只是之后断了）——
+/// 那是正常掉线，预算清零、继续重连；`false` 才是「连都没连上」，累计次数。
+fn after_failure(connected: bool, attempts: u32) -> (u32, bool) {
+    let next = if connected {
+        0
+    } else {
+        attempts.saturating_add(1)
+    };
+    (next, connected || next < MAX_CONNECT_ATTEMPTS)
+}
+
+/// 一次 `connect_once` 的失败：给人看的原因 + 这次有没有**真的连上过**。
+///
+/// ⚠️★ `connected` 决定重试预算怎么算：还没连上就失败（本地网络权限、端口不通）
+/// 是「连不上」，最多试 [`MAX_CONNECT_ATTEMPTS`] 次；连上之后掉线是正常重连，
+/// 预算清零、继续自动重连。没有这个区分的话，一台稳定连着的服务端只因为半夜重启
+/// 五次，就会永久停在「已断开」。
+struct ConnectFailure {
+    reason: Msg,
+    connected: bool,
+}
+
+impl ConnectFailure {
+    fn before_connect(reason: Msg) -> Self {
+        Self {
+            reason,
+            connected: false,
+        }
+    }
+}
+
 /// 一个房间的连接：连 → 收 → 断了重连，直到任务被 abort。
+///
+/// ⚠️ 重连**有上限**：连续 [`MAX_CONNECT_ATTEMPTS`] 次连不上就停，不再每 30 秒
+/// 把界面刷成「正在连接」。原因留着（`ReceiverStatus::Disconnected`），界面上
+/// 会显示「重试 / 打开系统设置」。用户点了重试（壳里 `Runtime::restart_receiver`）
+/// 会重新起这个循环。
 async fn run_room(
     cfg: ClientConfig,
     channel: Channel,
@@ -836,6 +887,7 @@ async fn run_room(
         Err(reason) => {
             updates.send(ReceiverEvent::Status(ReceiverStatus::Disconnected {
                 reason,
+                retrying: false,
             }));
             return;
         }
@@ -845,13 +897,16 @@ async fn run_room(
     // 跨房间共用的话一个房间的历史会被当成另一个房间的实时消息。
     let mut boundary = Boundary::new();
     let mut backoff = RECONNECT_BASE;
+    let mut attempts: u32 = 0;
+
+    // 第一次尝试之前说一声「正在连」。之后重试时**不再发** Connecting ——
+    // 否则失败原因会被「正在连接」反复盖掉，界面就看不到卡在哪了。
+    updates.send(ReceiverEvent::Status(ReceiverStatus::Connecting {
+        server: channel.server.clone(),
+        room: channel.room.clone(),
+    }));
 
     loop {
-        updates.send(ReceiverEvent::Status(ReceiverStatus::Connecting {
-            server: channel.server.clone(),
-            room: channel.room.clone(),
-        }));
-
         match connect_once(
             &client,
             &cfg,
@@ -864,18 +919,33 @@ async fn run_room(
         .await
         {
             Ok(()) => {
-                // 正常断开（服务端重启 / 网络切换）—— 退避从最小开始。
+                // 正常断开（服务端重启 / 网络切换）—— 重连预算清零，退避从最小开始。
+                attempts = 0;
                 backoff = RECONNECT_BASE;
-            }
-            Err(reason) => {
-                updates.send(ReceiverEvent::Status(ReceiverStatus::Disconnected {
-                    reason,
+                tokio::time::sleep(backoff).await;
+                backoff = (backoff * 2).min(RECONNECT_MAX);
+                updates.send(ReceiverEvent::Status(ReceiverStatus::Connecting {
+                    server: channel.server.clone(),
+                    room: channel.room.clone(),
                 }));
             }
+            Err(failure) => {
+                // 连上过 = 正常掉线，不消耗「连不上」的预算；反之累计。
+                let (next, retrying) = after_failure(failure.connected, attempts);
+                attempts = next;
+                updates.send(ReceiverEvent::Status(ReceiverStatus::Disconnected {
+                    reason: failure.reason,
+                    retrying,
+                }));
+                if !retrying {
+                    // 停下来。任务结束后 `ReceiverHandle` 仍拿着 JoinHandle，
+                    // 用户点重试时壳会 `abort`（无害）并重新 spawn 一个循环。
+                    return;
+                }
+                tokio::time::sleep(backoff).await;
+                backoff = (backoff * 2).min(RECONNECT_MAX);
+            }
         }
-
-        tokio::time::sleep(backoff).await;
-        backoff = (backoff * 2).min(RECONNECT_MAX);
     }
 }
 
@@ -921,12 +991,13 @@ async fn connect_once(
     debouncer: &Arc<Mutex<Debouncer>>,
     boundary: &mut Boundary,
     updates: &RoomSink,
-) -> Result<(), Msg> {
+) -> Result<(), ConnectFailure> {
     let request = ws_request(
         &channel.server,
         &channel.room,
         channel.auth_token.as_deref(),
-    )?;
+    )
+    .map_err(ConnectFailure::before_connect)?;
 
     // ⚠️★ **握手必须有超时**（见 [`HANDSHAKE_TIMEOUT`]）：没有它的话，
     // 一个「连上了但不升级」的对端会让这个房间永久停在「连接中」，
@@ -934,12 +1005,18 @@ async fn connect_once(
     // ⚠️ 这里**不要** `mut`：下一句 `split()` 会把它整个吃掉（`split` 取 `self`）。
     let (socket, _response) = tokio::time::timeout(HANDSHAKE_TIMEOUT, connect_async(request))
         .await
-        .map_err(|_| Msg::key("connectTimedOut").param("seconds", HANDSHAKE_TIMEOUT.as_secs()))?
-        .map_err(handshake_error)?;
+        .map_err(|_| {
+            ConnectFailure::before_connect(
+                Msg::key("connectTimedOut").param("seconds", HANDSHAKE_TIMEOUT.as_secs()),
+            )
+        })?
+        .map_err(|err| ConnectFailure::before_connect(handshake_error(err)))?;
 
     // 历史取回来之前**一条都不写剪贴板** —— 所以这里先什么都不做，
     // 等 `config`（它带着边界）到了再说。
     let mut history_requested = false;
+    // 收到过 `config`（握手完成）没有？它决定这次失败算「连不上」还是「连上后掉线」。
+    let mut connected = false;
 
     // 房间里的**别人**（本机不在里面，见 [`PeerDevice`] 的文档）。
     // ⚠️★ 用 `BTreeMap` 按 id 去重，不是 `Vec`：服务端在「同一台设备的**最后一个**
@@ -982,7 +1059,10 @@ async fn connect_once(
                 match frame {
                     None => return Ok(()), // 对端正常关闭
                     Some(Err(err)) => {
-                        return Err(Msg::key("wsReadFailed").param("reason", err));
+                        return Err(ConnectFailure {
+                            reason: Msg::key("wsReadFailed").param("reason", err),
+                            connected,
+                        });
                     }
                     Some(Ok(message)) => message,
                 }
@@ -995,7 +1075,10 @@ async fn connect_once(
                 if !latency.waiting() {
                     let payload = json!({ "event": "ping", "data": now_ms });
                     if ws_out.send(Message::Text(payload.to_string().into())).await.is_err() {
-                        return Err(Msg::key("wsPingFailed"));
+                        return Err(ConnectFailure {
+                            reason: Msg::key("wsPingFailed"),
+                            connected,
+                        });
                     }
                     latency.on_sent(now_ms);
                 }
@@ -1007,9 +1090,10 @@ async fn connect_once(
 
             _ = idle.tick() => {
                 if last_frame.elapsed() >= IDLE_TIMEOUT {
-                    return Err(
-                        Msg::key("wsIdleTimeout").param("seconds", IDLE_TIMEOUT.as_secs()),
-                    );
+                    return Err(ConnectFailure {
+                        reason: Msg::key("wsIdleTimeout").param("seconds", IDLE_TIMEOUT.as_secs()),
+                        connected,
+                    });
                 }
                 continue;
             }
@@ -1027,6 +1111,7 @@ async fn connect_once(
 
         match parse_event(&text) {
             WsEvent::Config(handshake) => {
+                connected = true;
                 boundary.on_handshake(&handshake);
                 match handshake.latest_id {
                     Some(latest_id) => {
@@ -2039,5 +2124,25 @@ mod tests {
             parse_event(r#"{"event":"pong","data":"nope"}"#),
             WsEvent::Pong { echoed: None }
         ));
+    }
+
+    /// 连不上**有上限**：到 [`MAX_CONNECT_ATTEMPTS`] 就停，把原因留给界面；
+    /// 连上之后的正常掉线不消耗这个预算。
+    #[test]
+    fn unreachable_retries_are_bounded_but_a_drop_after_connect_is_not() {
+        let mut attempts = 0;
+        for _ in 0..(MAX_CONNECT_ATTEMPTS - 1) {
+            let (next, retrying) = after_failure(false, attempts);
+            attempts = next;
+            assert!(retrying, "第 {attempts} 次连不上还应继续重试");
+        }
+        let (next, retrying) = after_failure(false, attempts);
+        assert_eq!(next, MAX_CONNECT_ATTEMPTS);
+        assert!(!retrying, "到上限之后必须停下，否则界面永远看不到原因");
+
+        // 连上过一次再掉线：预算清零、继续重连（不能因为历史失败次数永久停住）。
+        let (next, retrying) = after_failure(true, MAX_CONNECT_ATTEMPTS);
+        assert_eq!(next, 0, "正常掉线不消耗「连不上」的预算");
+        assert!(retrying);
     }
 }

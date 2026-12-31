@@ -312,6 +312,13 @@ pub struct StatusView {
 
     /// 「正在连哪台」—— 只有 `wait` 那一拍有值（给那句「连接 work …」用）。
     pub room: Option<String>,
+
+    /// 连接**失败并且已经停止自动重试**（`Disconnected { retrying: false }`）。
+    ///
+    /// ⚠️ 界面据此显示一条**常驻**的错误条（带「重试 / 打开系统设置」），
+    /// 而不是只在设备行里塞一句话。还在自动重试时它是 `false`：
+    /// 原因仍在连接状态里，只是不催用户手动重试。
+    pub failed: bool,
 }
 
 /// 「分享这一条」签出来的结果。
